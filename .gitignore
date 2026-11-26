@@ -1,6 +1,8 @@
 # Flutter/Dart
 .dart_tool/
 .packages
+.flutter-plugins
+.flutter-plugins-dependencies
 build/
 # Local AI debug keys (never commit)
 **/ai_debug_secrets.dart

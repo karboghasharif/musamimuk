@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.13+37
+version: 1.0.13+38
 
 environment:
   sdk: ^3.14.0
@@ -109,8 +109,9 @@ dependency_overrides:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  integration_test:
-    sdk: flutter
+  # Do not add integration_test here: Flutter still registers it in the
+  # Android release GeneratedPluginRegistrant, which breaks bundleRelease CI.
+  # For local device IT runs: temporarily add `integration_test: sdk: flutter`.
   bloc_test: ^9.1.7
 
   # The "flutter_lints" package below contains a set of recommended lints to
