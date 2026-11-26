@@ -89,9 +89,10 @@ class _DesignSaveFormDialogState extends State<_DesignSaveFormDialog> {
   }
 
   DesignExportFileType _initialFileSelection(List<DesignExportFileType> order) {
-    if (order.isEmpty) return DesignExportFileType.jpg;
-    if (order.contains(DesignExportFileType.jpg)) {
-      return DesignExportFileType.jpg;
+    if (order.isEmpty) return DesignExportFileType.png;
+    // Prefer PNG as the default export (S09-02); fall back to first allowed.
+    if (order.contains(DesignExportFileType.png)) {
+      return DesignExportFileType.png;
     }
     return order.first;
   }
@@ -100,7 +101,9 @@ class _DesignSaveFormDialogState extends State<_DesignSaveFormDialog> {
   void initState() {
     super.initState();
     final types = _orderedFileTypesForUi();
-    _fileType = widget.showFileType ? _initialFileSelection(types) : DesignExportFileType.jpg;
+    _fileType = widget.showFileType
+        ? _initialFileSelection(types)
+        : DesignExportFileType.png;
     _nameCtrl = TextEditingController(
       text: widget.suggestedName?.trim().isNotEmpty == true
           ? widget.suggestedName!.trim()
@@ -122,7 +125,8 @@ class _DesignSaveFormDialogState extends State<_DesignSaveFormDialog> {
     }
     final w = widget.initialWidth.clamp(16, 8192);
     final h = widget.initialHeight.clamp(16, 8192);
-    final fileType = widget.showFileType ? _fileType : DesignExportFileType.jpg;
+    final fileType =
+        widget.showFileType ? _fileType : DesignExportFileType.png;
     final visibility = widget.showVisibility ? _visibility : 'private';
 
     Navigator.of(context, rootNavigator: true).pop(

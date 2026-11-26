@@ -6,12 +6,11 @@ import '../../core/app_export.dart';
 import '../../core/utils/app_toast.dart';
 import '../../widgets/app_navigation_drawer.dart';
 import '../../widgets/advertisement_banner.dart';
-import '../../widgets/custom_icon_button.dart';
 import 'bloc/screen_1_home_bloc.dart';
 import 'models/screen_1_home_model.dart';
 import 'widgets/home_ai_studio_section.dart';
 
-/// Musamimuk (مساميمك) tutorials on YouTube.
+/// Musamimuk (مصممك) tutorials on YouTube.
 const String _kTutorialsYoutubeChannelUrl =
     'https://www.youtube.com/channel/UCy3n3823yqIwG6FK2ebWrGg';
 
@@ -107,10 +106,16 @@ class Screen1HomeScreen extends StatelessWidget {
                             buildWhen: (prev, next) =>
                                 prev.adsRefreshToken != next.adsRefreshToken,
                             builder: (context, state) {
+                              final isTablet =
+                                  MediaQuery.sizeOf(context).shortestSide >=
+                                      600;
                               return AdvertisementBanner(
                                 placement: 'home_banner',
                                 limit: 5,
                                 aspectRatio: 16 / 5,
+                                // Full-bleed 16:5 on iPad 13" is ~320pt tall and
+                                // crushes the action grid below.
+                                maxHeight: isTablet ? 180 : null,
                                 refreshToken: state.adsRefreshToken,
                               );
                             },
@@ -123,56 +128,82 @@ class Screen1HomeScreen extends StatelessWidget {
                           //   subtitle: 'msg_choose_from_below'.tr,
                           // ),
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                             children: [
-                              AppQuickActionTile(
-                                imagePath: ImageConstant.imgPlus,
-                                label: 'lbl_new_design'.tr,
-                                highlighted: true,
-                                onTap: () => onTapBtnPlusone(context),
+                              Expanded(
+                                child: Center(
+                                  child: AppQuickActionTile(
+                                    imagePath: ImageConstant.imgPlus,
+                                    label: 'lbl_new_design'.tr,
+                                    highlighted: true,
+                                    onTap: () => onTapBtnPlusone(context),
+                                  ),
+                                ),
                               ),
-                              AppQuickActionTile(
-                                imagePath: ImageConstant.imgAppsAdd1,
-                                label: 'lbl_online_designs'.tr,
-                                onTap: () => onTapImgAppsaddoneone(context),
+                              Expanded(
+                                child: Center(
+                                  child: AppQuickActionTile(
+                                    imagePath: ImageConstant.imgAppsAdd1,
+                                    label: 'lbl_online_designs'.tr,
+                                    onTap: () =>
+                                        onTapImgAppsaddoneone(context),
+                                  ),
+                                ),
                               ),
-                              isGuest
-                                  ? AppQuickActionTile(
-                                      icon: Icons.login,
-                                      label: 'lbl_sign_in'.tr,
-                                      onTap: () => NavigatorService.pushNamed(
-                                        AppRoutes.screen0LoginScreen,
-                                      ),
-                                    )
-                                  : AppQuickActionTile(
-                                      imagePath: ImageConstant.imgAppsAdd2,
-                                      label: 'lbl_my_designs'.tr,
-                                      onTap: () => onTapEyeImage(context),
-                                    ),
+                              Expanded(
+                                child: Center(
+                                  child: isGuest
+                                      ? AppQuickActionTile(
+                                          icon: Icons.login,
+                                          label: 'lbl_sign_in'.tr,
+                                          onTap: () =>
+                                              NavigatorService.pushNamed(
+                                            AppRoutes.screen0LoginScreen,
+                                          ),
+                                        )
+                                      : AppQuickActionTile(
+                                          imagePath: ImageConstant.imgAppsAdd2,
+                                          label: 'lbl_my_designs'.tr,
+                                          onTap: () => onTapEyeImage(context),
+                                        ),
+                                ),
+                              ),
                             ],
                           ),
                           SizedBox(height: AppDs.space8.v),
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                             children: [
-                              AppQuickActionTile(
-                                imagePath: ImageConstant.imgOverflowMenu,
-                                label: 'lbl_tutorials'.tr,
-                                onTap: () => _openTutorialsYoutube(context),
-                              ),
-                              AppQuickActionTile(
-                                imagePath: ImageConstant.imgQrCodeSvgrepoCom,
-                                label: 'msg_generate_qr_code'.tr,
-                                onTap: () => NavigatorService.pushNamed(
-                                  AppRoutes.enhancedQrGeneratorScreen,
+                              Expanded(
+                                child: Center(
+                                  child: AppQuickActionTile(
+                                    imagePath: ImageConstant.imgOverflowMenu,
+                                    label: 'lbl_tutorials'.tr,
+                                    onTap: () => _openTutorialsYoutube(context),
+                                  ),
                                 ),
                               ),
-                              AppQuickActionTile(
-                                imagePath: ImageConstant.imgCupStarSvgrepoCom,
-                                label: 'lbl_contest'.tr,
-                                highlighted: true,
-                                onTap: () => NavigatorService.pushNamed(
-                                  AppRoutes.screenContestScreen,
+                              Expanded(
+                                child: Center(
+                                  child: AppQuickActionTile(
+                                    imagePath:
+                                        ImageConstant.imgQrCodeSvgrepoCom,
+                                    label: 'msg_generate_qr_code'.tr,
+                                    onTap: () => NavigatorService.pushNamed(
+                                      AppRoutes.enhancedQrGeneratorScreen,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Center(
+                                  child: AppQuickActionTile(
+                                    imagePath:
+                                        ImageConstant.imgCupStarSvgrepoCom,
+                                    label: 'lbl_contest'.tr,
+                                    highlighted: true,
+                                    onTap: () => NavigatorService.pushNamed(
+                                      AppRoutes.screenContestScreen,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
@@ -248,86 +279,113 @@ class Screen1HomeScreen extends StatelessWidget {
 
   Widget _buildRowView(BuildContext context) {
     final primary = theme.colorScheme.primary;
+    final isTablet = MediaQuery.sizeOf(context).shortestSide >= 600;
+    // Keep header chrome phone-sized on iPad — `.adaptSize` / `.h` inflate and
+    // turn the old light gray chips into oversized pale blobs.
+    final actionSize = isTablet ? 44.0 : 44.adaptSize;
+    final iconSize = isTablet ? 22.0 : 22.adaptSize;
+    final actionRadius = isTablet ? 14.0 : 14.adaptSize;
+    final menuPadH = isTablet ? 14.0 : 14.h;
+    final menuPadV = isTablet ? 12.0 : 12.v;
+    final barH = isTablet ? 3.0 : 3.v;
+    final barGap = isTablet ? 7.0 : 7.v;
+
+    Widget headerAction({
+      required String tooltip,
+      required VoidCallback onTap,
+      required Widget child,
+    }) {
+      return Tooltip(
+        message: tooltip,
+        child: Material(
+          color: primary.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(actionRadius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: child,
+          ),
+        ),
+      );
+    }
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Tooltip(
-          message: 'msg_home_open_menu'.tr,
-          child: Material(
-            color: primary.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(14.adaptSize),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => Scaffold.of(context).openDrawer(),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 14.h, vertical: 12.v),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      height: 3.v,
-                      width: 30.h,
-                      decoration: BoxDecoration(
-                        color: primary,
-                        borderRadius: BorderRadius.circular(1.h),
-                      ),
-                    ),
-                    SizedBox(height: 7.v),
-                    Container(
-                      height: 3.v,
-                      width: 19.h,
-                      decoration: BoxDecoration(
-                        color: primary,
-                        borderRadius: BorderRadius.circular(1.h),
-                      ),
-                    ),
-                    SizedBox(height: 7.v),
-                    Container(
-                      height: 3.v,
-                      width: 10.h,
-                      decoration: BoxDecoration(
-                        color: primary,
-                        borderRadius: BorderRadius.circular(1.h),
-                      ),
-                    ),
-                  ],
+        headerAction(
+          tooltip: 'msg_home_open_menu'.tr,
+          onTap: () => Scaffold.of(context).openDrawer(),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: menuPadH,
+              vertical: menuPadV,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  height: barH,
+                  width: isTablet ? 30.0 : 30.h,
+                  decoration: BoxDecoration(
+                    color: primary,
+                    borderRadius: BorderRadius.circular(1),
+                  ),
                 ),
-              ),
+                SizedBox(height: barGap),
+                Container(
+                  height: barH,
+                  width: isTablet ? 19.0 : 19.h,
+                  decoration: BoxDecoration(
+                    color: primary,
+                    borderRadius: BorderRadius.circular(1),
+                  ),
+                ),
+                SizedBox(height: barGap),
+                Container(
+                  height: barH,
+                  width: isTablet ? 10.0 : 10.h,
+                  decoration: BoxDecoration(
+                    color: primary,
+                    borderRadius: BorderRadius.circular(1),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CustomIconButton(
-              height: 44.adaptSize,
-              width: 44.adaptSize,
-              padding: EdgeInsets.all(10.h),
-              decoration: IconButtonStyleHelper.fillBlueGray,
-              onTap: () {
-                NavigatorService.pushNamed(AppRoutes.notificationsScreen);
-              },
-              child: Icon(
-                Icons.notifications_outlined,
-                size: 22.adaptSize,
-                color: appTheme.gray900,
+            headerAction(
+              tooltip: 'lbl_notifications'.tr,
+              onTap: () => NavigatorService.pushNamed(
+                AppRoutes.notificationsScreen,
+              ),
+              child: SizedBox(
+                height: actionSize,
+                width: actionSize,
+                child: Icon(
+                  Icons.notifications_outlined,
+                  size: iconSize,
+                  color: primary,
+                ),
               ),
             ),
-            SizedBox(width: 8.h),
-            CustomIconButton(
-              height: 44.adaptSize,
-              width: 44.adaptSize,
-              padding: EdgeInsets.all(10.h),
-              decoration: IconButtonStyleHelper.fillBlueGray,
-              onTap: () {
-                NavigatorService.pushNamed(AppRoutes.profileScreen);
-              },
-              child: Icon(
-                Icons.person_outline_rounded,
-                size: 22.adaptSize,
-                color: appTheme.gray900,
+            SizedBox(width: isTablet ? 10.0 : 8.h),
+            headerAction(
+              tooltip: 'lbl_profile'.tr,
+              onTap: () =>
+                  NavigatorService.pushNamed(AppRoutes.profileScreen),
+              child: SizedBox(
+                height: actionSize,
+                width: actionSize,
+                child: Icon(
+                  Icons.person_outline_rounded,
+                  size: iconSize,
+                  color: primary,
+                ),
               ),
             ),
           ],
@@ -386,19 +444,25 @@ class _HomeNearestShopsFab extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = theme.colorScheme.primary;
 
-    return Tooltip(
-      message: 'lbl_print_nearest_shops'.tr,
-      child: SizedBox(
-        width: 60.adaptSize,
-        height: 60.adaptSize,
-        child: FloatingActionButton(
-          onPressed: onPressed,
-          elevation: 4,
-          highlightElevation: 8,
-          backgroundColor: primary,
-          foregroundColor: AppDs.onAccent,
-          shape: const CircleBorder(),
-          child: Icon(Icons.storefront_rounded, size: 28.adaptSize),
+    final label = 'lbl_print_nearest_shops'.tr;
+    return Semantics(
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: SizedBox(
+          width: 60.adaptSize,
+          height: 60.adaptSize,
+          child: FloatingActionButton(
+            onPressed: onPressed,
+            tooltip: label,
+            elevation: 4,
+            highlightElevation: 8,
+            backgroundColor: primary,
+            foregroundColor: AppDs.onAccent,
+            shape: const CircleBorder(),
+            child: Icon(Icons.storefront_rounded, size: 28.adaptSize),
+          ),
         ),
       ),
     );
@@ -448,9 +512,8 @@ class _HomeBottomNavBar extends StatelessWidget {
                 icon: Icons.emoji_events_outlined,
                 selectedIcon: Icons.emoji_events_rounded,
                 label: 'lbl_contest'.tr,
-                onTap: () => NavigatorService.pushNamed(
-                  AppRoutes.screenContestScreen,
-                ),
+                onTap: () =>
+                    NavigatorService.pushNamed(AppRoutes.screenContestScreen),
               ),
             ),
             Expanded(

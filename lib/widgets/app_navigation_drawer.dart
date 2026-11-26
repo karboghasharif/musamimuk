@@ -30,13 +30,19 @@ class AppNavigationDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = PrefUtils().getUserSession();
     final rawName = session?['name']?.toString().trim() ?? '';
-    final displayName = rawName.isNotEmpty ? rawName : 'lbl_jonathan_saul'.tr;
+    final rawEmail = session?['email']?.toString().trim() ?? '';
+    final isGuest = PrefUtils().isGuestAccount();
+    // Prefer real session name → email → Guest. Never show the demo placeholder.
+    final displayName = rawName.isNotEmpty
+        ? rawName
+        : (rawEmail.isNotEmpty
+            ? rawEmail
+            : (isGuest ? 'lbl_guest'.tr : 'lbl_username'.tr));
     final initial = displayName.isNotEmpty
         ? displayName.substring(0, 1).toUpperCase()
-        : 'J';
+        : '?';
     final primary = theme.colorScheme.primary;
     final onPrimary = theme.colorScheme.onPrimary;
-    final isGuest = PrefUtils().isGuestAccount();
 
     return Drawer(
       backgroundColor: kAppNavigationDrawerBackground,
@@ -259,14 +265,17 @@ class AppNavigationDrawer extends StatelessWidget {
                   _DrawerNavTile(
                     icon: Icons.tune_rounded,
                     label: 'lbl_settings'.tr,
-                    onTap: () => _showLanguageDialog(context),
+                    onTap: () {
+                      Navigator.pop(context);
+                      NavigatorService.pushNamed(AppRoutes.appSettingsScreen);
+                    },
                   ),
                   _DrawerNavTile(
                     icon: Icons.help_outline_rounded,
                     label: 'lbl_help'.tr,
                     onTap: () {
                       Navigator.pop(context);
-                      NavigatorService.pushNamed(AppRoutes.aboutUsScreen);
+                      NavigatorService.pushNamed(AppRoutes.helpSupportScreen);
                     },
                   ),
                   _DrawerNavTile(
@@ -518,11 +527,17 @@ Future<void> _showRateAppDialog(BuildContext context) async {
   try {
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
-      showAppToast('lbl_rate_app'.tr, type: ToastificationType.warning);
+      showAppToast(
+        'msg_could_not_open_link'.tr,
+        type: ToastificationType.error,
+      );
     }
   } catch (_) {
     if (context.mounted) {
-      showAppToast('lbl_rate_app'.tr, type: ToastificationType.warning);
+      showAppToast(
+        'msg_could_not_open_link'.tr,
+        type: ToastificationType.error,
+      );
     }
   }
 }

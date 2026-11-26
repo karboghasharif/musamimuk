@@ -69,20 +69,35 @@ class _PrintNoticesScreenState extends State<PrintNoticesScreen> {
 
   void _openHref(PrintNotice notice) {
     final href = notice.href ?? '';
+    final mode = PrefUtils().getWorkMode();
+    final isShop = mode == PrefUtils.workModeShop;
+    final isRider = mode == PrefUtils.workModeRider;
+
     final orderMatch = RegExp(r'/print/orders/(\d+)').firstMatch(href);
     if (orderMatch != null) {
-      NavigatorService.pushNamed(
-        AppRoutes.printTrackingScreen,
-        arguments: {'orderId': int.tryParse(orderMatch.group(1)!) ?? 0},
-      );
+      final orderId = int.tryParse(orderMatch.group(1)!) ?? 0;
+      if (isShop) {
+        NavigatorService.pushNamed(
+          AppRoutes.printShopOrderDetailScreen,
+          arguments: {'orderId': orderId},
+        );
+      } else {
+        NavigatorService.pushNamed(
+          AppRoutes.printTrackingScreen,
+          arguments: {'orderId': orderId},
+        );
+      }
       return;
     }
-    if (href.contains('/print/rider')) {
+    if (href.contains('/print/rider') || isRider) {
       NavigatorService.pushNamed(AppRoutes.printRiderHomeScreen);
       return;
     }
-    if (href.contains('/print/shop') || href.contains('/print/deliveries')) {
-      NavigatorService.pushNamed(AppRoutes.printShopHomeScreen);
+    if (href.contains('/print/shop') ||
+        href.contains('/print/deliveries') ||
+        isShop) {
+      // Shop notices without a concrete order id → shop dashboard / orders.
+      NavigatorService.pushNamed(AppRoutes.printShopDashboardScreen);
       return;
     }
     NavigatorService.pushNamed(AppRoutes.printOrdersScreen);

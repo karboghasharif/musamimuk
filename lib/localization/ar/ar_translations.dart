@@ -11,6 +11,9 @@ final Map<String, String> arSa = {
   "lbl_email_or_mobile": "البريد الإلكتروني أو رقم الجوال",
   "err_msg_please_enter_valid_email_or_phone":
       "يرجى إدخال بريد إلكتروني أو رقم جوال صالح",
+  "err_msg_please_enter_valid_text": "يرجى إدخال اسم صالح.",
+  "err_msg_please_enter_valid_password":
+      "يرجى إدخال كلمة مرور صالحة (٨ أحرف على الأقل).",
   "err_msg_passwords_do_not_match": "كلمتا المرور غير متطابقتين",
   "msg_password_requirements_hint":
       "٨ أحرف على الأقل، مع حرف كبير وصغير ورقم ورمز (بدون مسافات).",
@@ -90,6 +93,8 @@ final Map<String, String> arSa = {
   "lbl_new_design": "تصميم جديد",
   "lbl_premium_plan": "الخطة المميزة",
   "lbl_settings": "الإعدادات",
+  "msg_settings_language_hint": "اختر الإنجليزية أو العربية أو لغة النظام.",
+  "msg_settings_profile_hint": "الاسم والصورة والخطة وأمان الحساب.",
   "lbl_tutorials": "الدروس",
   "lbl_ai_studio": "استوديو الذكاء الاصطناعي",
   "lbl_chatgpt": "ChatGPT",
@@ -1093,12 +1098,25 @@ final Map<String, String> arSa = {
   "msg_print_orders_completed": "{count} طلب مكتمل",
   "msg_print_no_shops_nearby":
       "لا توجد مطابع ضمن ٢٥ كم. فعّل الموقع أو أوقف فلتر «مفتوح الآن».",
+  "msg_print_no_shops_nearby_filters":
+      "لا توجد مطابع ضمن ٢٥ كم لهذه الفلاتر. جرّب ترتيبًا آخر، أو فعّل «مفتوح الآن»، أو اقترب أكثر.",
   "lbl_print_search_shops": "ابحث عن مطبعة",
   "lbl_print_open_now": "مفتوحة الآن",
   "lbl_print_verified": "موثّقة",
   "lbl_print_shop_profile": "المطبعة",
   "lbl_print_orders": "طلبات",
   "lbl_print_chat": "محادثة",
+  "lbl_print_request_quote": "طلب عرض سعر",
+  "lbl_print_request_summary": "طلب الطباعة",
+  "msg_print_shops_with_specs":
+      "عرض المطابع لطلب الطباعة. افتح مطبعة لمراجعة المواصفات وطلب عرض سعر.",
+  "lbl_print_order_singular": "طلب",
+  "msg_print_orders_completed_one": "طلب مكتمل واحد",
+  "lbl_print_service_business_cards": "بطاقات أعمال",
+  "lbl_print_service_flyers": "منشورات",
+  "lbl_print_service_banners": "لافتات",
+  "lbl_print_service_stickers": "ملصقات",
+  "lbl_print_service_large_format": "طباعة كبيرة",
   "lbl_print_chats": "محادثات الطباعة",
   "lbl_print_conversations": "المحادثات",
   "lbl_print_nav_orders": "طلبات",

@@ -42,20 +42,22 @@ Future<void> showDesignPreviewSheet(
 
   /// Public catalog designs are cloned before opening so originals stay intact.
   bool cloneBeforeRedesign = false,
+
+  /// Seed favorite toggle (e.g. Favorites screen opens already favorited).
+  bool initiallyFavorited = false,
 }) async {
-  final parentContext = context;
   await showAppModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
     builder: (ctx) {
-      if (designId != null) {
+      if (designId != null && designId > 0) {
         DesignInteractionRepository().recordView(designId);
       }
 
       var isWorking = false;
-      var isFavorite = false;
+      var isFavorite = initiallyFavorited;
 
       return StatefulBuilder(
         builder: (context, setState) {
@@ -197,14 +199,25 @@ Future<void> showDesignPreviewSheet(
                       SizedBox(
                         height: 52.v,
                         child: FilledButton.icon(
-                          onPressed: isWorking || designId == null
+                          onPressed: isWorking ||
+                                  designId == null ||
+                                  designId <= 0
                               ? null
                               : () async {
                                   if (isWorking) return;
                                   setState(() => isWorking = true);
+                                  // Pop sheet first so loading/editor use a clean
+                                  // navigator stack (keeping the sheet caused
+                                  // silent clone-without-editor failures — S11-07).
                                   Navigator.of(context).pop();
+                                  await Future<void>.delayed(
+                                    const Duration(milliseconds: 80),
+                                  );
+                                  final navContext = NavigatorService
+                                      .navigatorKey.currentContext;
+                                  if (navContext == null) return;
                                   await openDesignForRedesign(
-                                    parentContext,
+                                    navContext,
                                     designId: designId,
                                     cloneBeforeOpening: cloneBeforeRedesign,
                                   );
@@ -222,7 +235,7 @@ Future<void> showDesignPreviewSheet(
                       ),
                       SizedBox(height: AppDs.space3.v),
                     ],
-                    if (designId != null) ...[
+                    if (designId != null && designId > 0) ...[
                       Row(
                         children: [
                           Expanded(

@@ -45,3 +45,7 @@ jobs:
 
       - name: Unit / widget tests
         run: flutter test
+
+      # Integration tests need a device/emulator; run them in a follow-up job when available.
+      # Locally: RUN_INTEGRATION=1 ./scripts/run_all_tests.sh
+      #   or: flutter test integration_test

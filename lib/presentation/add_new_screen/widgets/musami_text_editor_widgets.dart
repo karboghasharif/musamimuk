@@ -460,10 +460,16 @@ ReactiveWidget musamiTextEditorBottomBar({
   return ReactiveWidget(
     stream: rebuildStream,
     builder: (context) {
+      final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
       return SafeArea(
         top: false,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(16.h, 8.v, 16.h, 12.v),
+          padding: EdgeInsets.fromLTRB(
+            16.h,
+            8.v,
+            16.h,
+            12.v + keyboardInset,
+          ),
           child: SizedBox(
             width: double.infinity,
             height: 52.v,

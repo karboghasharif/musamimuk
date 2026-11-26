@@ -1040,18 +1040,27 @@ class AppQuickActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    // Phone Figma scale inflates `.h` / `.fSize` on iPad and clips multi-word
+    // labels. Use a phone-like tile width + fixed label size on tablets.
+    final isTablet = MediaQuery.sizeOf(context).shortestSide >= 600;
+    final tileWidth = isTablet ? 108.0 : 80.h;
+    final iconSize = isTablet ? 28.0 : AppDs.iconMd.adaptSize;
+    final labelSize = isTablet ? 12.0 : AppDs.fontSecondary.fSize;
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppDs.radiusMd.adaptSize),
         child: SizedBox(
-          width: 80.h,
+          width: tileWidth,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                padding: EdgeInsets.all(AppDs.space3.adaptSize),
+                padding: EdgeInsets.all(
+                  isTablet ? 12.0 : AppDs.space3.adaptSize,
+                ),
                 decoration: BoxDecoration(
                   color: highlighted
                       ? cs.primary.withValues(alpha: 0.18)
@@ -1064,24 +1073,31 @@ class AppQuickActionTile extends StatelessWidget {
                 child: icon != null
                     ? Icon(
                         icon,
-                        size: AppDs.iconMd.adaptSize,
+                        size: iconSize,
                         color: highlighted ? cs.primary : AppDs.textOnDarkPrimary,
                       )
                     : CustomImageView(
                         imagePath: imagePath,
-                        height: AppDs.iconMd.adaptSize,
-                        width: AppDs.iconMd.adaptSize,
+                        height: iconSize,
+                        width: iconSize,
                       ),
               ),
-              SizedBox(height: AppDs.space2.v),
-              AppText(
+              SizedBox(height: isTablet ? 8.0 : AppDs.space2.v),
+              Text(
                 label,
-                variant: highlighted
-                    ? AppTextVariant.body
-                    : AppTextVariant.secondary,
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
+                style: (highlighted
+                        ? AppTypography.body(Theme.of(context))
+                        : AppTypography.secondary(Theme.of(context)))
+                    .copyWith(
+                  fontSize: labelSize,
+                  height: 1.2,
+                  fontWeight:
+                      highlighted ? FontWeight.w600 : FontWeight.w400,
+                  color: highlighted ? cs.primary : AppDs.textOnDarkPrimary,
+                ),
               ),
             ],
           ),

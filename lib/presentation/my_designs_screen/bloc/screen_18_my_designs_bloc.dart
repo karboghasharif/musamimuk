@@ -155,11 +155,10 @@ class Screen18MyDesignsBloc
       final myUserId = session == null
           ? null
           : int.tryParse(session['id']?.toString() ?? '');
+      // Strict ownership: never treat "missing created_by" as mine (MYD-05).
       final mine = myUserId == null
-          ? list
-          : list
-              .where((e) => e.userId == null || e.userId == myUserId)
-              .toList();
+          ? const <MediaItem>[]
+          : list.where((e) => e.userId == myUserId).toList();
 
       final mapped = mine
           .map(

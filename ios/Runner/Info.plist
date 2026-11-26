@@ -40,12 +40,12 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Musamimuk converts your speech to text when you use voice input on the Add Text screen.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Musamimuk uses your location to place your print shop or rider map pin.</string>
-	<!-- Required by Maps / Geolocator link even when we only request When In Use (ASC 90683). -->
+	<string>Musamimuk uses your location to place your print shop or rider map pin, and to show nearby print shops.</string>
+	<!-- Required by App Store (ITMS-90683) when linked SDKs reference always-location APIs. -->
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Musamimuk uses your location to place your print shop or rider map pin and show nearby print shops.</string>
+	<string>Musamimuk uses your location while you use the app to place your print shop or rider map pin, and to show nearby print shops. We do not need background location for normal use.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
-	<string>Musamimuk uses your location to place your print shop or rider map pin and show nearby print shops.</string>
+	<string>Musamimuk uses your location while you use the app to place your print shop or rider map pin, and to show nearby print shops. We do not need background location for normal use.</string>
 	<!-- Google Maps SDK — value from SocialAuth.xcconfig GOOGLE_MAPS_API_KEY -->
 	<key>GMSApiKey</key>
 	<string>$(GOOGLE_MAPS_API_KEY)</string>

@@ -61,7 +61,16 @@ class MediaRepository {
       return MediaSuccess(items: success.items, message: success.message);
     }
     try {
-      final response = await _api.dio.get<Map<String, dynamic>>('${type.pathSegment}/list');
+      final query = <String, dynamic>{};
+      // My Designs uses MediaType.design → only the signed-in owner's library.
+      if (type == MediaType.design) {
+        query['mine'] = '1';
+        query['per_page'] = '100';
+      }
+      final response = await _api.dio.get<Map<String, dynamic>>(
+        '${type.pathSegment}/list',
+        queryParameters: query.isEmpty ? null : query,
+      );
       final data = response.data;
       if (data == null) return MediaFailure('Empty response');
       final list = apiExtractDataList(data).map(MediaItem.fromJson).toList();

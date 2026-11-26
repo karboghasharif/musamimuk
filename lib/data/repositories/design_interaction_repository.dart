@@ -67,13 +67,28 @@ class DesignInteractionRepository {
           await _api.dio.get<Map<String, dynamic>>('designs/favorites');
       final data = response.data;
       if (data == null) return FavoriteDesignsFailure('Empty response');
-      final list = apiExtractDataList(data).map(MediaItem.fromJson).toList();
+      // API returns `{ favorite_id, favorited_at, design: {...} }` rows.
+      final list = apiExtractDataList(data)
+          .map(_mediaItemFromFavoriteRow)
+          .whereType<MediaItem>()
+          .toList();
       return FavoriteDesignsSuccess(items: list, message: apiExtractMessage(data));
     } on DioException catch (e) {
       return FavoriteDesignsFailure(apiMessageFromDioException(e));
     } catch (_) {
       return FavoriteDesignsFailure('Something went wrong');
     }
+  }
+
+  /// Unwrap nested `design` from favorites list rows; skip empty shells.
+  static MediaItem? _mediaItemFromFavoriteRow(Map<String, dynamic> row) {
+    final nested = row['design'];
+    final source = nested is Map
+        ? nested.cast<String, dynamic>()
+        : row;
+    final item = MediaItem.fromJson(source);
+    if (item.id <= 0) return null;
+    return item;
   }
 
   /// GET `/designs/search?search=..&limit=..`

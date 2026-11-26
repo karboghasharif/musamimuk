@@ -18,13 +18,27 @@ String _sanitizeFileStem(String raw) {
   return s.isEmpty ? 'musami_image' : s;
 }
 
-/// Saves [bytes] to the device photo library, shows a location toast, and opens
-/// the gallery app so the user can view the saved image immediately.
+/// Saves [bytes] to the device photo library, shows a location toast, and
+/// optionally opens the gallery app.
+///
+/// Prefer [Gal.putImageBytes] so the MIME/extension follows the PNG/JPEG
+/// magic bytes (S09-02 / S13-03). Falls back to a temp file + [Gal.putImage].
 Future<bool> saveRasterToGalleryAndOpen(
   BuildContext context, {
   required Uint8List bytes,
   String fileBaseName = 'musami_image',
+  bool openGallery = true,
 }) async {
+  if (bytes.isEmpty) {
+    if (context.mounted) {
+      showAppToast(
+        AppLocalization.translate('msg_export_failed'),
+        type: ToastificationType.error,
+      );
+    }
+    return false;
+  }
+
   File? tmp;
   try {
     var allowed = await Gal.hasAccess(toAlbum: true);
@@ -41,13 +55,23 @@ Future<bool> saveRasterToGalleryAndOpen(
       return false;
     }
 
-    final dir = await getTemporaryDirectory();
+    final stem = _sanitizeFileStem(fileBaseName);
     final stamp = DateTime.now().millisecondsSinceEpoch;
-    final stem = '${_sanitizeFileStem(fileBaseName)}_$stamp';
-    tmp = File('${dir.path}/$stem.png');
-    await tmp.writeAsBytes(bytes);
+    final name = '${stem}_$stamp';
 
-    await Gal.putImage(tmp.path, album: kMusamimukGalleryAlbum);
+    try {
+      await Gal.putImageBytes(
+        bytes,
+        album: kMusamimukGalleryAlbum,
+        name: name,
+      );
+    } catch (_) {
+      // Fallback: write a temp PNG and save via path API.
+      final dir = await getTemporaryDirectory();
+      tmp = File('${dir.path}/$name.png');
+      await tmp.writeAsBytes(bytes);
+      await Gal.putImage(tmp.path, album: kMusamimukGalleryAlbum);
+    }
 
     if (context.mounted) {
       showAppToast(
@@ -58,7 +82,11 @@ Future<bool> saveRasterToGalleryAndOpen(
       );
     }
 
-    await Gal.open();
+    if (openGallery) {
+      try {
+        await Gal.open();
+      } catch (_) {}
+    }
     return true;
   } on GalException catch (e) {
     if (context.mounted) {

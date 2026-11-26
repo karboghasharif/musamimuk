@@ -1,16 +1,57 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
+import '../../../core/network/api_client.dart';
+import '../../../core/network/authenticated_image.dart';
 import '../../../data/models/editor_ai_api_models.dart';
 import '../../../data/services/editor_ai/editor_ai_api_service.dart';
 import 'musami_layer_raster_utils.dart';
 
 /// Captures PNG/JPEG bytes for the selected image layer (active page).
-Future<Uint8List?> musamiCaptureLayerImageBytes(WidgetLayer layer) {
-  return musamiResolveRasterBytesForBackgroundRemoval(layer.widget);
+///
+/// Falls back to layer `fileUrl` / export network URL when the widget tree
+/// no longer exposes a readable [Image] provider (effects / chrome wrappers).
+Future<Uint8List?> musamiCaptureLayerImageBytes(WidgetLayer layer) async {
+  final fromWidget =
+      await musamiResolveRasterBytesForBackgroundRemoval(layer.widget);
+  if (fromWidget != null && fromWidget.isNotEmpty) return fromWidget;
+
+  final metaUrl = layer.meta?['fileUrl']?.toString().trim();
+  final exportUrl = layer.exportConfigs.networkUrl?.trim();
+  final url = (metaUrl != null && metaUrl.isNotEmpty)
+      ? metaUrl
+      : (exportUrl != null && exportUrl.isNotEmpty ? exportUrl : null);
+  if (url == null || url.isEmpty) return null;
+
+  final cached = await musamiCachedNetworkImageBytes(url);
+  if (cached != null && cached.isNotEmpty) return cached;
+
+  final viaProvider = await musamiResolveRasterBytesForBackgroundRemoval(
+    Image(image: musamiAuthenticatedNetworkImage(url)),
+  );
+  if (viaProvider != null && viaProvider.isNotEmpty) return viaProvider;
+
+  // Last resort: authenticated Dio download (S08-07 Online Pic / Logos).
+  try {
+    final response = await ApiClient().dio.get<List<int>>(
+      url,
+      options: Options(
+        responseType: ResponseType.bytes,
+        followRedirects: true,
+        receiveTimeout: const Duration(seconds: 45),
+        headers: musamiAuthenticatedHeadersForUrl(url),
+      ),
+    );
+    final data = response.data;
+    if (data == null || data.isEmpty) return null;
+    return Uint8List.fromList(data);
+  } catch (_) {
+    return null;
+  }
 }
 
 String musamiBytesToBase64(Uint8List bytes) => base64Encode(bytes);
@@ -60,6 +101,7 @@ Future<WidgetLayer?> musamiReplaceWidgetLayerRaster({
     exportConfigs: WidgetLayerExportConfigs(
       id: layer.exportConfigs.id,
       meta: meta,
+      networkUrl: layer.exportConfigs.networkUrl,
     ),
   );
   final updated = rebuildVisuals(

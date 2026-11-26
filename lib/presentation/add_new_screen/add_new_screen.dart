@@ -41,6 +41,7 @@ import 'widgets/design_save_form_dialog.dart';
 import 'widgets/design_save_success_sheet.dart';
 import 'widgets/musami_text_layer_transform_overlay.dart';
 import 'widgets/musami_app_color_picker.dart';
+import 'widgets/musami_bg_color_overlay.dart';
 import 'widgets/musami_text_editor_widgets.dart';
 import 'widgets/musami_text_layer_style_sheet.dart';
 import 'widgets/editor_align_arrange_sheet.dart';
@@ -926,7 +927,7 @@ ReactiveWidget musamiPaintEditorBottomBar(
                           fontSize: 10,
                           height: 1.1,
                           color: color,
-                        ),
+                      ),
                       ),
                       icon: Icon(item.icon, size: 22, color: color),
                       onPressed: () => editor.setMode(item.mode),
@@ -1703,11 +1704,18 @@ class _AddNewScreenState extends State<AddNewScreen>
       );
     }
 
+    String? selectedFamily = layer.textStyle?.fontFamily;
+
     Future<void> applyFont(String fontName) async {
       final live = liveLayer() ?? layer;
       final nextStyle = GoogleFonts.getFont(
         fontName,
-        textStyle: baseStyleFor(live),
+        textStyle: musamiTextStyleWithFont(
+          baseStyleFor(live),
+          fontFamily: null,
+          fontFamilyFallback: const <String>[],
+          fontPackage: null,
+        ),
       );
       final updated = copyTextLayer(live, textStyle: nextStyle);
       editor.applyTextLayerChanges(live, updated);
@@ -1731,9 +1739,12 @@ class _AddNewScreenState extends State<AddNewScreen>
         return;
       }
       final live = liveLayer() ?? layer;
+      // Clear sticky package / fallbacks from prior Google or imported fonts
+      // so the new family actually paints (S06-05 / ghosting after My fonts).
       final nextStyle = musamiTextStyleWithFont(
         baseStyleFor(live),
         fontFamily: style.fontFamily,
+        fontFamilyFallback: const <String>[],
         fontPackage: null,
         fontWeight: style.fontWeight,
         fontStyle: style.fontStyle,
@@ -1741,6 +1752,7 @@ class _AddNewScreenState extends State<AddNewScreen>
       final updated = copyTextLayer(live, textStyle: nextStyle);
       editor.applyTextLayerChanges(live, updated);
       editor.setState(() {});
+      setSheetState(() => selectedFamily = style.fontFamily);
       if (context.mounted) Navigator.pop(context);
     }
 
@@ -1763,11 +1775,13 @@ class _AddNewScreenState extends State<AddNewScreen>
       final nextStyle = musamiTextStyleWithFont(
         baseStyleFor(live),
         fontFamily: style.fontFamily,
+        fontFamilyFallback: const <String>[],
         fontPackage: null,
       );
       final updated = copyTextLayer(live, textStyle: nextStyle);
       editor.applyTextLayerChanges(live, updated);
       editor.setState(() {});
+      setSheetState(() => selectedFamily = style.fontFamily);
       if (context.mounted) Navigator.pop(context);
     }
 
@@ -1993,6 +2007,7 @@ class _AddNewScreenState extends State<AddNewScreen>
                                     query: query,
                                     preferArabicFirst: preferArabicFirst,
                                     loadingFontKey: loadingCustomKey,
+                                    selectedFontFamily: selectedFamily,
                                     chipBackground: Colors.white.withValues(
                                       alpha: 0.08,
                                     ),
@@ -2464,9 +2479,9 @@ class _AddNewScreenState extends State<AddNewScreen>
                               horizontal: 49.h,
                               vertical: 8,
                             ),
-                            child: Row(
+                              child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
+                                children: [
                                 _editorMainBottomTool(
                                   label: 'lbl_add_new'.tr,
                                   imagePath: state.showbottomContainer == '1'
@@ -2474,15 +2489,15 @@ class _AddNewScreenState extends State<AddNewScreen>
                                       : ImageConstant
                                             .imgPlusSvgrepoComOnprimarycontainer,
                                   selected: state.showbottomContainer == '1',
-                                  onTap: () {
-                                    BlocProvider.of<AddNewBloc>(context).add(
-                                      ShowContainerEvent(
+                                    onTap: () {
+                                      BlocProvider.of<AddNewBloc>(context).add(
+                                        ShowContainerEvent(
                                         ishow: state.showbottomContainer == '1'
-                                            ? '0'
-                                            : '1',
-                                      ),
-                                    );
-                                  },
+                                              ? '0'
+                                              : '1',
+                                        ),
+                                      );
+                                    },
                                 ),
                                 _editorMainBottomTool(
                                   label: 'lbl_resize_paper'.tr,
@@ -2491,15 +2506,15 @@ class _AddNewScreenState extends State<AddNewScreen>
                                             .imgSlideSizeSvgrepoComPrimary
                                       : ImageConstant.imgSlideSizeSvgrepoCom,
                                   selected: state.showbottomContainer == '2',
-                                  onTap: () {
-                                    BlocProvider.of<AddNewBloc>(context).add(
-                                      ShowContainerEvent(
+                                    onTap: () {
+                                      BlocProvider.of<AddNewBloc>(context).add(
+                                        ShowContainerEvent(
                                         ishow: state.showbottomContainer != '0'
-                                            ? '0'
-                                            : '2',
-                                      ),
-                                    );
-                                  },
+                                              ? '0'
+                                              : '2',
+                                        ),
+                                      );
+                                    },
                                 ),
                                 _editorMainBottomTool(
                                   label: 'lbl_transparent_bg'.tr,
@@ -2508,24 +2523,24 @@ class _AddNewScreenState extends State<AddNewScreen>
                                             .imgBlockchainSvgrepoComPrimary
                                       : ImageConstant.imgBlockchainSvgrepoCom,
                                   selected: state.isBackgroundTransparent,
-                                  onTap: () {
-                                    final wasTransparent =
-                                        state.isBackgroundTransparent;
-                                    BlocProvider.of<AddNewBloc>(
-                                      context,
-                                    ).add(MakeTransparentEvent());
-                                    if (state.showbottomContainer != '0') {
+                                    onTap: () {
+                                      final wasTransparent =
+                                          state.isBackgroundTransparent;
                                       BlocProvider.of<AddNewBloc>(
                                         context,
-                                      ).add(ShowContainerEvent(ishow: '0'));
-                                    }
-                                    showAppToast(
-                                      wasTransparent
-                                          ? 'msg_transparent_bg_off'.tr
-                                          : 'msg_transparent_bg_on'.tr,
-                                      type: ToastificationType.success,
-                                    );
-                                  },
+                                      ).add(MakeTransparentEvent());
+                                      if (state.showbottomContainer != '0') {
+                                        BlocProvider.of<AddNewBloc>(
+                                          context,
+                                        ).add(ShowContainerEvent(ishow: '0'));
+                                      }
+                                      showAppToast(
+                                        wasTransparent
+                                            ? 'msg_transparent_bg_off'.tr
+                                            : 'msg_transparent_bg_on'.tr,
+                                        type: ToastificationType.success,
+                                      );
+                                    },
                                 ),
                                 _editorMainBottomTool(
                                   label: 'lbl_bg_color'.tr,
@@ -2534,23 +2549,23 @@ class _AddNewScreenState extends State<AddNewScreen>
                                             .imgColorFillSvgrepoComPrimary
                                       : ImageConstant.imgColorFillSvgrepoCom,
                                   selected: state.showbottomContainer == '4',
-                                  onTap: () {
-                                    BlocProvider.of<AddNewBloc>(context).add(
-                                      ShowContainerEvent(
+                                    onTap: () {
+                                      BlocProvider.of<AddNewBloc>(context).add(
+                                        ShowContainerEvent(
                                         ishow: state.showbottomContainer == '4'
-                                            ? '0'
-                                            : '4',
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ],
-                            ),
+                                              ? '0'
+                                              : '4',
+                                        ),
+                                      );
+                                    },
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                           ),
                         ],
                       ),
-                  ],
-                ),
               );
                 },
               ),
@@ -2592,7 +2607,7 @@ class _AddNewScreenState extends State<AddNewScreen>
             const SizedBox(height: 4),
             Text(
               label,
-              style: baseStyle?.copyWith(fontSize: 11, height: 1.1),
+              style: baseStyle?.copyWith(fontSize: 11.0, height: 1.1),
               overflow: TextOverflow.ellipsis,
               maxLines: 1,
             ),
@@ -4761,7 +4776,7 @@ class _AddNewScreenState extends State<AddNewScreen>
       if (layer == null) return;
       await _replaceWidgetLayerContent(
         context: context,
-        editor: editor,
+          editor: editor,
         layer: layer,
         editorKey: state.editorKey,
       );
@@ -5116,90 +5131,90 @@ class _AddNewScreenState extends State<AddNewScreen>
 
                   return SingleChildScrollView(
                     child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Shadow',
-                          style: AppDs.sheetTitle(
-                            sheetTheme,
-                            color: Colors.white,
-                          ),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Shadow',
+                        style: AppDs.sheetTitle(
+                          sheetTheme,
+                          color: Colors.white,
                         ),
-                        Text(
-                          'Blur',
-                          style: sheetTheme.textTheme.bodySmall?.copyWith(
-                            color: Colors.white70,
-                          ),
+                      ),
+                      Text(
+                        'Blur',
+                        style: sheetTheme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white70,
                         ),
-                        Slider(
-                          value: blur.clamp(0, 48),
-                          min: 0,
-                          max: 48,
-                          divisions: 48,
-                          label: blur <= 0.05
-                              ? 'Off'
-                              : '${blur.toStringAsFixed(0)} px',
-                          onChanged: (nv) {
-                            setState(() => blur = nv);
-                            applyToEditor();
-                          },
+                      ),
+                      Slider(
+                        value: blur.clamp(0, 48),
+                        min: 0,
+                        max: 48,
+                        divisions: 48,
+                        label: blur <= 0.05
+                            ? 'Off'
+                            : '${blur.toStringAsFixed(0)} px',
+                        onChanged: (nv) {
+                          setState(() => blur = nv);
+                          applyToEditor();
+                        },
+                      ),
+                      Text(
+                        'lbl_shadow_offset_x'.tr,
+                        style: sheetTheme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white70,
                         ),
-                        Text(
-                          'lbl_shadow_offset_x'.tr,
-                          style: sheetTheme.textTheme.bodySmall?.copyWith(
-                            color: Colors.white70,
-                          ),
+                      ),
+                      Slider(
+                        value: dx.clamp(-32, 32),
+                        min: -32,
+                        max: 32,
+                        divisions: 64,
+                        label: '${dx.toStringAsFixed(0)} px',
+                        onChanged: (nv) {
+                          setState(() => dx = nv);
+                          applyToEditor();
+                        },
+                      ),
+                      Text(
+                        'lbl_shadow_offset_y'.tr,
+                        style: sheetTheme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white70,
                         ),
-                        Slider(
-                          value: dx.clamp(-32, 32),
-                          min: -32,
-                          max: 32,
-                          divisions: 64,
-                          label: '${dx.toStringAsFixed(0)} px',
-                          onChanged: (nv) {
-                            setState(() => dx = nv);
-                            applyToEditor();
-                          },
+                      ),
+                      Slider(
+                        value: dy.clamp(-32, 32),
+                        min: -32,
+                        max: 32,
+                        divisions: 64,
+                        label: '${dy.toStringAsFixed(0)} px',
+                        onChanged: (nv) {
+                          setState(() => dy = nv);
+                          applyToEditor();
+                        },
+                      ),
+                      Text(
+                        'Strength',
+                        style: sheetTheme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white70,
                         ),
-                        Text(
-                          'lbl_shadow_offset_y'.tr,
-                          style: sheetTheme.textTheme.bodySmall?.copyWith(
-                            color: Colors.white70,
-                          ),
-                        ),
-                        Slider(
-                          value: dy.clamp(-32, 32),
-                          min: -32,
-                          max: 32,
-                          divisions: 64,
-                          label: '${dy.toStringAsFixed(0)} px',
-                          onChanged: (nv) {
-                            setState(() => dy = nv);
-                            applyToEditor();
-                          },
-                        ),
-                        Text(
-                          'Strength',
-                          style: sheetTheme.textTheme.bodySmall?.copyWith(
-                            color: Colors.white70,
-                          ),
-                        ),
-                        Slider(
-                          value: strength,
-                          min: 0.05,
-                          max: 1,
-                          divisions: 19,
-                          onChanged: (nv) {
-                            setState(() => strength = nv);
-                            applyToEditor();
-                          },
-                        ),
-                        SizedBox(height: AppDs.space2.v),
-                        AppSecondaryButton(
-                          label: 'lbl_apply'.tr,
-                          onPressed: () => Navigator.pop(ctx),
-                        ),
-                      ],
+                      ),
+                      Slider(
+                        value: strength,
+                        min: 0.05,
+                        max: 1,
+                        divisions: 19,
+                        onChanged: (nv) {
+                          setState(() => strength = nv);
+                          applyToEditor();
+                        },
+                      ),
+                      SizedBox(height: AppDs.space2.v),
+                      AppSecondaryButton(
+                        label: 'lbl_apply'.tr,
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                    ],
                     ),
                   );
                 },
@@ -5408,7 +5423,7 @@ class _AddNewScreenState extends State<AddNewScreen>
       onCrop: isCurvedText
           ? null
           : (selectedForCrop != null &&
-                  musamiWidgetLayerHasRasterCropSource(selectedForCrop.widget)
+              musamiWidgetLayerHasRasterCropSource(selectedForCrop.widget)
               ? () =>
                     _openWidgetLayerCropRaster(context, editor, selectedForCrop)
               : null),
@@ -7298,221 +7313,8 @@ class _AddNewScreenState extends State<AddNewScreen>
     );
   }
 
-  static final _swatchColors = <Color?>[
-    null,
-    Colors.black,
-    Colors.white,
-    Colors.grey.shade300,
-    Colors.grey.shade600,
-    const Color(0xFF6B2D2D),
-    Colors.red,
-    Colors.orange,
-    Colors.yellow,
-    Colors.green,
-    Colors.blue,
-    Colors.indigo,
-    Colors.purple,
-  ];
-
   Widget _buildBgColorOverlay(BuildContext context, AddNewState state) {
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: Container(
-        margin: EdgeInsets.only(bottom: 45.v, left: 16.h, right: 16.h),
-        padding: EdgeInsets.symmetric(horizontal: 20.h, vertical: 16.v),
-        decoration: AppDecoration.fillYellow.copyWith(
-          borderRadius: BorderRadius.circular(20.adaptSize),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black26,
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildBgColorOverlayHeader(context, state),
-            SizedBox(height: 12.v),
-            _buildBgColorOverlayContent(context, state),
-            SizedBox(height: 12.v),
-            _buildBgColorToolRow(context, state),
-            SizedBox(height: 12.v),
-            _buildBgColorSwatchesRow(context, state),
-            SizedBox(height: 8.v),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBgColorOverlayHeader(BuildContext context, AddNewState state) {
-    final showsColorPreview =
-        state.bgColorToolMode == 'wheel' || state.bgColorToolMode == 'picker';
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        if (showsColorPreview)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 28.adaptSize,
-                height: 28.adaptSize,
-                decoration: BoxDecoration(
-                  color: state.selectedBgColor ?? Colors.red,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.black26),
-                ),
-              ),
-              SizedBox(width: 8.h),
-              Text(
-                'Hex',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: Colors.black87,
-                  fontSize: 14.0,
-                ),
-              ),
-              Icon(
-                Icons.unfold_more,
-                size: 16.adaptSize,
-                color: Colors.black87,
-              ),
-            ],
-          )
-        else
-          const SizedBox(width: 24),
-        Expanded(child: const SizedBox()),
-        GestureDetector(
-          onTap: () {
-            BlocProvider.of<AddNewBloc>(
-              context,
-            ).add(ShowContainerEvent(ishow: '0'));
-          },
-          child: Icon(Icons.close, size: 24.adaptSize, color: Colors.black87),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBgColorOverlayContent(BuildContext context, AddNewState state) {
-    switch (state.bgColorToolMode) {
-      case 'picker':
-        return _ScreenColorPickerContent(state: state);
-      case 'wheel':
-        return _WheelColorPickerContent(state: state);
-      case 'swatch':
-        return _SwatchPaletteContent(state: state);
-      case 'transparency':
-        return _TransparencySliderContent(state: state);
-      case 'recent':
-        return _RecentColorsGridContent(state: state);
-      default:
-        return _WheelColorPickerContent(state: state);
-    }
-  }
-
-  Widget _buildBgColorToolRow(BuildContext context, AddNewState state) {
-    const tools = [
-      ('picker', Icons.colorize, 'Picker'),
-      ('wheel', Icons.palette_outlined, 'Wheel'),
-      ('swatch', Icons.square_rounded, 'Swatch'),
-      ('transparency', Icons.water_drop_outlined, 'Transparency'),
-      ('recent', Icons.history, 'Recent'),
-    ];
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: tools.map((t) {
-        final isActive = state.bgColorToolMode == t.$1;
-        return GestureDetector(
-          onTap: () {
-            final bloc = context.read<AddNewBloc>();
-            bloc.add(SetBgColorToolModeEvent(mode: t.$1));
-            if (t.$1 == 'picker') {
-              bloc.add(StartScreenColorPickEvent());
-            }
-          },
-          child: Container(
-            padding: EdgeInsets.symmetric(horizontal: 10.h, vertical: 8.v),
-            decoration: BoxDecoration(
-              color: isActive ? Colors.black87 : Colors.transparent,
-              borderRadius: BorderRadius.circular(10.adaptSize),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  t.$2,
-                  size: 22.adaptSize,
-                  color: isActive ? appTheme.yellow500 : Colors.black87,
-                ),
-                SizedBox(height: 4.v),
-                Text(
-                  t.$3,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: isActive ? appTheme.yellow500 : Colors.black87,
-                    fontSize: 10.0,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildBgColorSwatchesRow(BuildContext context, AddNewState state) {
-    return SizedBox(
-      height: 40.v,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: _swatchColors.length,
-        separatorBuilder: (_, __) => SizedBox(width: 10.h),
-        itemBuilder: (context, index) {
-          final c = _swatchColors[index];
-          final isSelected = c == null
-              ? state.isBackgroundTransparent &&
-                    (state.selectedBgColor?.a ?? 0) == 0
-              : state.selectedBgColor == c;
-          return GestureDetector(
-            onTap: () {
-              if (c == null) {
-                BlocProvider.of<AddNewBloc>(
-                  context,
-                ).add(MakeTransparentEvent());
-                BlocProvider.of<AddNewBloc>(
-                  context,
-                ).add(ShowContainerEvent(ishow: '0'));
-                return;
-              }
-              BlocProvider.of<AddNewBloc>(
-                context,
-              ).add(SetBgColorEvent(color: c));
-            },
-            child: Container(
-              width: 36.adaptSize,
-              height: 36.adaptSize,
-              decoration: BoxDecoration(
-                color: c == null ? Colors.transparent : c,
-                borderRadius: BorderRadius.circular(8.adaptSize),
-                border: Border.all(
-                  color: isSelected ? Colors.black : Colors.black26,
-                  width: isSelected ? 2.5 : 1,
-                ),
-              ),
-              child: c == null
-                  ? CustomPaint(
-                      painter: _CheckerboardPainter(),
-                      size: Size.infinite,
-                    )
-                  : null,
-            ),
-          );
-        },
-      ),
-    );
+    return MusamiBgColorOverlay(state: state);
   }
 
   Widget _buildColumnBookmark(BuildContext context, AddNewState state) {
@@ -8149,366 +7951,6 @@ class _FullScreenStickerSelectorState
   }
 }
 
-// --- BG Color overlay content widgets (Picker, Wheel, Swatch, Transparency, Recent) ---
-
-/// Eyedropper panel: sample colors from the live canvas via screen capture.
-class _ScreenColorPickerContent extends StatelessWidget {
-  const _ScreenColorPickerContent({required this.state});
-  final AddNewState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final preview = state.selectedBgColor ?? Colors.white;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: double.infinity,
-          padding: EdgeInsets.symmetric(horizontal: 14.h, vertical: 16.v),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.55),
-            borderRadius: BorderRadius.circular(12.adaptSize),
-            border: Border.all(color: Colors.black12),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44.adaptSize,
-                height: 44.adaptSize,
-                decoration: BoxDecoration(
-                  color: preview,
-                  borderRadius: BorderRadius.circular(10.adaptSize),
-                  border: Border.all(color: Colors.black26),
-                ),
-              ),
-              SizedBox(width: 12.h),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'lbl_pick_color_from_screen'.tr,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: Colors.black87,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    SizedBox(height: 4.v),
-                    Text(
-                      'msg_screen_color_picker_hint'.tr,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: Colors.black54,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(height: 14.v),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: () {
-              context.read<AddNewBloc>().add(StartScreenColorPickEvent());
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: appTheme.blueGray90004,
-              foregroundColor: appTheme.yellow500,
-              padding: EdgeInsets.symmetric(vertical: 14.v),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12.adaptSize),
-              ),
-            ),
-            icon: Icon(Icons.colorize, size: 22.adaptSize),
-            label: Text(
-              'lbl_start_color_pick'.tr,
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.fSize),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Wheel mode: saturation/value gradient, hue slider, transparency slider, hex + opacity (ref 1).
-class _WheelColorPickerContent extends StatelessWidget {
-  const _WheelColorPickerContent({required this.state});
-  final AddNewState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = state.selectedBgColor ?? Colors.red;
-    return Center(
-      child: MusamiAppColorPickerPanel(
-        pickerColor: color,
-        enableAlpha: true,
-        onColorChanged: (c) {
-          BlocProvider.of<AddNewBloc>(context).add(SetBgColorEvent(color: c));
-        },
-      ),
-    );
-  }
-}
-
-/// Swatch mode: 8 vertical palette strips (2x4), each 5 shades (ref 2).
-class _SwatchPaletteContent extends StatelessWidget {
-  const _SwatchPaletteContent({required this.state});
-  final AddNewState state;
-
-  static const List<List<Color>> _palettes = [
-    [
-      Color(0xFF8B4513),
-      Color(0xFFCD853F),
-      Color(0xFFDEB887),
-      Color(0xFFF5DEB3),
-      Color(0xFFFFF8DC),
-    ],
-    [
-      Color(0xFF8B008B),
-      Color(0xFFDA70D6),
-      Color(0xFFEE82EE),
-      Color(0xFFF0B0F0),
-      Color(0xFFFFE4F0),
-    ],
-    [
-      Color(0xFF4B0082),
-      Color(0xFF6A5ACD),
-      Color(0xFF9370DB),
-      Color(0xFFDDA0DD),
-      Color(0xFFE6E6FA),
-    ],
-    [
-      Color(0xFF00008B),
-      Color(0xFF4169E1),
-      Color(0xFF6495ED),
-      Color(0xFF87CEEB),
-      Color(0xFFB0E0E6),
-    ],
-    [
-      Color(0xFF008080),
-      Color(0xFF20B2AA),
-      Color(0xFF40E0D0),
-      Color(0xFF7FFFD4),
-      Color(0xFFE0FFFF),
-    ],
-    [
-      Color(0xFF006400),
-      Color(0xFF228B22),
-      Color(0xFF32CD32),
-      Color(0xFF90EE90),
-      Color(0xFFF0FFF0),
-    ],
-    [
-      Color(0xFF800080),
-      Color(0xFFBA55D3),
-      Color(0xFFDDA0DD),
-      Color(0xFFFFB6C1),
-      Color(0xFFFFC0CB),
-    ],
-    [
-      Color(0xFF2F4F4F),
-      Color(0xFF708090),
-      Color(0xFFA9A9A9),
-      Color(0xFFD3D3D3),
-      Color(0xFFF5F5F5),
-    ],
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 10.h,
-      runSpacing: 10.v,
-      children: List.generate(8, (i) {
-        final palette = _palettes[i];
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: palette.map((c) {
-            return GestureDetector(
-              onTap: () {
-                BlocProvider.of<AddNewBloc>(
-                  context,
-                ).add(SetBgColorEvent(color: c));
-              },
-              child: Container(
-                width: 36.h,
-                height: 28.v,
-                margin: EdgeInsets.only(bottom: 2.v),
-                decoration: BoxDecoration(
-                  color: c,
-                  borderRadius: BorderRadius.circular(4.adaptSize),
-                  border: Border.all(color: Colors.black26),
-                ),
-              ),
-            );
-          }).toList(),
-        );
-      }),
-    );
-  }
-}
-
-/// Transparency mode: opacity slider with live checkerboard-backed preview.
-class _TransparencySliderContent extends StatefulWidget {
-  const _TransparencySliderContent({required this.state});
-  final AddNewState state;
-
-  @override
-  State<_TransparencySliderContent> createState() =>
-      _TransparencySliderContentState();
-}
-
-class _TransparencySliderContentState
-    extends State<_TransparencySliderContent> {
-  late Color _baseRgb;
-  late double _opacity;
-
-  static Color _opaqueRgb(Color color) {
-    return Color.fromARGB(255, color.red, color.green, color.blue);
-  }
-
-  void _syncFromSelectedColor(Color? color) {
-    final resolved = color ?? Colors.red;
-    _baseRgb = _opaqueRgb(resolved);
-    _opacity = resolved.a.clamp(0.0, 1.0);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _syncFromSelectedColor(widget.state.selectedBgColor);
-  }
-
-  @override
-  void didUpdateWidget(covariant _TransparencySliderContent oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.state.selectedBgColor != widget.state.selectedBgColor) {
-      _syncFromSelectedColor(widget.state.selectedBgColor);
-    }
-  }
-
-  Color get _previewColor => _baseRgb.withValues(alpha: _opacity);
-
-  void _applyOpacity(double value) {
-    final opacity = value.clamp(0.0, 1.0);
-    setState(() => _opacity = opacity);
-    context.read<AddNewBloc>().add(
-      SetBgColorEvent(color: _baseRgb.withValues(alpha: opacity)),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          height: 56.v,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12.adaptSize),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                const CustomPaint(painter: _CheckerboardPainter(cellSize: 10)),
-                ColoredBox(color: _previewColor),
-              ],
-            ),
-          ),
-        ),
-        SizedBox(height: 12.v),
-        Row(
-          children: [
-            Expanded(
-              child: SliderTheme(
-                data: SliderThemeData(
-                  trackShape: const RoundedRectSliderTrackShape(),
-                  overlayShape: const RoundSliderOverlayShape(),
-                  activeTrackColor: appTheme.blueGray90004,
-                  inactiveTrackColor: Colors.black26,
-                  thumbColor: appTheme.blueGray90004,
-                ),
-                child: Slider(
-                  value: _opacity,
-                  min: 0,
-                  max: 1,
-                  onChanged: _applyOpacity,
-                ),
-              ),
-            ),
-            Container(
-              width: 48.h,
-              padding: EdgeInsets.symmetric(vertical: 6.v),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade800,
-                borderRadius: BorderRadius.circular(8.adaptSize),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                '${(_opacity * 100).round()}%',
-                style: const TextStyle(color: Colors.white, fontSize: 14),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// Recent mode: grid of color swatches (ref 4).
-class _RecentColorsGridContent extends StatelessWidget {
-  const _RecentColorsGridContent({required this.state});
-  final AddNewState state;
-
-  static const List<Color> _gridColors = [
-    Colors.black,
-    Colors.white,
-    Colors.red,
-    Colors.green,
-    Colors.blue,
-    Colors.yellow,
-    Colors.purple,
-    Colors.orange,
-    Colors.teal,
-    Colors.pink,
-    Colors.indigo,
-    Colors.amber,
-    Colors.brown,
-    Colors.cyan,
-    Colors.deepOrange,
-    Colors.lime,
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8.h,
-      runSpacing: 8.v,
-      children: _gridColors.map((c) {
-        return GestureDetector(
-          onTap: () {
-            BlocProvider.of<AddNewBloc>(context).add(SetBgColorEvent(color: c));
-          },
-          child: Container(
-            width: 32.adaptSize,
-            height: 32.adaptSize,
-            decoration: BoxDecoration(
-              color: c,
-              borderRadius: BorderRadius.circular(6.adaptSize),
-              border: Border.all(color: Colors.black26),
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-}
-
 /// Custom painter for blob shapes
 class _BlobPainter extends CustomPainter {
   @override
@@ -8579,7 +8021,7 @@ class _TransparentBgStatusBar extends StatelessWidget {
                 width: 28.adaptSize,
                 height: 28.adaptSize,
                 child: const CustomPaint(
-                  painter: _CheckerboardPainter(cellSize: 5),
+                  painter: MusamiCheckerboardPainter(cellSize: 5),
                 ),
               ),
             ),
@@ -8629,33 +8071,6 @@ class _TransparentBgStatusBar extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// Classic high-contrast checkerboard for small UI chips / swatches.
-class _CheckerboardPainter extends CustomPainter {
-  const _CheckerboardPainter({this.cellSize = 6});
-
-  final double cellSize;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final white = Paint()..color = Colors.white;
-    final gray = Paint()..color = Colors.grey.shade400;
-    for (var y = 0.0; y < size.height; y += cellSize) {
-      for (var x = 0.0; x < size.width; x += cellSize) {
-        final isLight = ((x ~/ cellSize) + (y ~/ cellSize)) % 2 == 0;
-        canvas.drawRect(
-          Rect.fromLTWH(x, y, cellSize, cellSize),
-          isLight ? white : gray,
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _CheckerboardPainter oldDelegate) {
-    return oldDelegate.cellSize != cellSize;
   }
 }
 

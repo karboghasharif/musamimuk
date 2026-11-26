@@ -126,9 +126,13 @@ class Screen0LoginBloc extends Bloc<Screen0LoginEvent, Screen0LoginState> {
         loginError: null,
       ),
     );
-    // If user already has session, redirect to home
+    // Full accounts that land on Login again can go straight home.
+    // Guests must stay on Login so "Sign In" / upgrade actually works (GUEST-01).
     final token = PrefUtils().getToken();
-    if (token != null && token.isNotEmpty) {
+    if (token != null &&
+        token.isNotEmpty &&
+        PrefUtils().isLoggedIn() &&
+        !PrefUtils().isGuestAccount()) {
       emit(state.copyWith(loginSuccess: true));
     }
   }

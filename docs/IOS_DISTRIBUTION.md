@@ -98,9 +98,11 @@ Complete questionnaire (typically 4+ / 12+ depending on UGC). Declare user-gener
 - [ ] What’s New  
 
 ### 6. App Review Information
-- [ ] Demo account (email/password) that can open editor + one print flow  
-- [ ] Contact phone/email  
-- [ ] Notes: “Sign in with Apple available; Google/Facebook may be disabled in 1.0”
+- [ ] Demo account (email/password) that can open editor + AI/coins  
+- [ ] Contact: `+966576359762` / `Fahadgallery26@gmail.com`  
+- [ ] **Notes:** paste from [`docs/APP_STORE_REVIEW_NOTES.md`](APP_STORE_REVIEW_NOTES.md) (covers Apple’s 2.1 info request)  
+- [ ] Physical-device screen recording of launch → login → editor → IAP → delete account  
+- [ ] Fix before resubmit if still open: server-side account delete + UGC report/block (see notes doc)
 
 ### 7. Pricing & Availability
 - [ ] Price: Free (+ IAP if RevenueCat products attached)  

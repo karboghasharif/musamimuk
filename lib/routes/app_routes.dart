@@ -43,6 +43,8 @@ import '../presentation/ai_studio/ai_studio_image_screen.dart';
 import '../presentation/ai_studio/ai_studio_image_tools_screen.dart';
 import '../presentation/ai_studio/ai_studio_vision_screen.dart';
 import '../presentation/about_us_screen/about_us_screen.dart';
+import '../presentation/help/help_support_screen.dart';
+import '../presentation/settings/app_settings_screen.dart';
 import '../presentation/screen_twentythree_screen/screen_twentythree_screen.dart';
 import '../presentation/search_bar_screen/screen_17_search_bar_screen.dart';
 import '../presentation/subcription_screen/screen_1_subcription_screen.dart';
@@ -132,6 +134,8 @@ class AppRoutes {
       '/enhanced_qr_generator_screen';
   static const String appNavigationScreen = '/app_navigation_screen';
   static const String aboutUsScreen = '/about_us_screen';
+  static const String helpSupportScreen = '/help_support_screen';
+  static const String appSettingsScreen = '/app_settings_screen';
   static const String aiStudioImageScreen = '/ai_studio_image_screen';
   static const String aiStudioDesignScreen = '/ai_studio_design_screen';
   static const String aiStudioChatScreen = '/ai_studio_chat_screen';
@@ -205,6 +209,8 @@ class AppRoutes {
     enhancedQrGeneratorScreen: EnhancedQrGeneratorScreen.builder,
     // appNavigationScreen: AppNavigationScreen.builder,
     aboutUsScreen: AboutUsScreen.builder,
+    helpSupportScreen: HelpSupportScreen.builder,
+    appSettingsScreen: AppSettingsScreen.builder,
     aiStudioImageScreen: AiStudioImageScreen.builder,
     aiStudioDesignScreen: AiStudioDesignScreen.builder,
     aiStudioChatScreen: AiStudioChatScreen.builder,

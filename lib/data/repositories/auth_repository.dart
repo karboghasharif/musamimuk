@@ -324,10 +324,10 @@ class AuthRepository {
     }
   }
 
-  /// POST user/logout (best-effort). API only accepts POST.
+  /// GET user/logout (best-effort).
   Future<String?> logout() async {
     try {
-      final response = await _api.dio.post<Map<String, dynamic>>(
+      final response = await _api.dio.get<Map<String, dynamic>>(
         'user/logout',
         options: Options(
           extra: const {
@@ -349,12 +349,12 @@ class AuthRepository {
       final response = await _api.dio.get<Map<String, dynamic>>('user/session');
       final data = response.data;
       if (data == null) return ProfileFailure('Empty response');
-      final db = apiExtractDbData(data);
-      if (db is! Map) {
+      final userMap = apiExtractUserMap(data);
+      if (userMap == null) {
         return ProfileFailure(apiExtractMessage(data) ?? 'Invalid response');
       }
       return ProfileSuccess(
-        user: UserSession.fromJson(db.cast<String, dynamic>()),
+        user: UserSession.fromJson(userMap),
         message: apiExtractMessage(data),
       );
     } on DioException catch (e) {
@@ -410,12 +410,12 @@ class AuthRepository {
       final response = await _api.dio.get<Map<String, dynamic>>('profile');
       final data = response.data;
       if (data == null) return ProfileFailure('Empty response');
-      final db = apiExtractDbData(data);
-      if (db is! Map) {
+      final userMap = apiExtractUserMap(data);
+      if (userMap == null) {
         return ProfileFailure(apiExtractMessage(data) ?? 'Invalid response');
       }
       return ProfileSuccess(
-        user: UserSession.fromJson(db.cast<String, dynamic>()),
+        user: UserSession.fromJson(userMap),
         message: apiExtractMessage(data),
       );
     } on DioException catch (e) {
@@ -453,12 +453,12 @@ class AuthRepository {
       );
       final data = response.data;
       if (data == null) return ProfileFailure('Empty response');
-      final db = apiExtractDbData(data);
-      if (db is! Map) {
+      final userMap = apiExtractUserMap(data);
+      if (userMap == null) {
         return ProfileFailure(apiExtractMessage(data) ?? 'Invalid response');
       }
       return ProfileSuccess(
-        user: UserSession.fromJson(db.cast<String, dynamic>()),
+        user: UserSession.fromJson(userMap),
         message: apiExtractMessage(data),
       );
     } on DioException catch (e) {

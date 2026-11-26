@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:toastification/toastification.dart';
 
 import '../../../core/app_export.dart';
 import '../../../core/utils/app_toast.dart';
+import '../../../core/utils/open_design_redesign.dart';
 import '../../../data/models/musami_document.dart';
-import '../../../widgets/design_preview_sheet.dart';
 import '../bloc/screen_18_my_designs_bloc.dart';
 import '../models/playlist_item_model.dart';
 import 'design_folder_bar.dart';
@@ -23,20 +25,22 @@ class PlaylistItemWidget extends StatelessWidget {
       _openLocalDesign(context);
       return;
     }
-    final path = playlistItemModelObj.image ?? '';
-    if (path.isEmpty) return;
     final designId = int.tryParse((playlistItemModelObj.id ?? '').trim());
-    showDesignPreviewSheet(
-      context,
-      imageRef: path,
-      designId: designId,
-      enableRedesign: true,
-      title: playlistItemModelObj.text1?.trim().isNotEmpty == true
-          ? playlistItemModelObj.text1
-          : "lbl_my_designs".tr,
-      subtitle: playlistItemModelObj.text2?.trim().isNotEmpty == true
-          ? playlistItemModelObj.text2
-          : null,
+    // Own cloud designs open the editor directly (S10-03) — preview sheets
+    // with empty thumbs previously made taps look like a no-op.
+    if (designId == null || designId <= 0) {
+      showAppToast(
+        'msg_redesign_load_failed'.tr,
+        type: ToastificationType.error,
+      );
+      return;
+    }
+    unawaited(
+      openDesignForRedesign(
+        context,
+        designId: designId,
+        cloneBeforeOpening: false,
+      ),
     );
   }
 
@@ -226,7 +230,7 @@ class PlaylistItemWidget extends StatelessWidget {
                             borderRadius: BorderRadius.circular(6.adaptSize),
                             child: PopupMenuButton<String>(
                               padding: EdgeInsets.zero,
-                              tooltip: 'lbl_delete'.tr,
+                              tooltip: 'lbl_more'.tr,
                               enabled: !isDeleting,
                               onSelected: (value) {
                                 if (value == 'delete') {
@@ -317,29 +321,32 @@ class PlaylistItemWidget extends StatelessWidget {
           ),
           SizedBox(height: 6.v),
           Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(left: 8.h, right: 4.h),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  Text(
-                    playlistItemModelObj.text1 ?? '',
-                    style: CustomTextStyles.bodySmall12,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  SizedBox(height: 2.v),
-                  Opacity(
-                    opacity: 0.7,
-                    child: Text(
-                      playlistItemModelObj.text2 ?? '',
-                      style: CustomTextStyles.bodySmallOnPrimaryContainer,
+            child: InkWell(
+              onTap: isDeleting ? null : () => _openPreview(context),
+              child: Padding(
+                padding: EdgeInsets.only(left: 8.h, right: 4.h),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  children: [
+                    Text(
+                      playlistItemModelObj.text1 ?? '',
+                      style: CustomTextStyles.bodySmall12,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                ],
+                    SizedBox(height: 2.v),
+                    Opacity(
+                      opacity: 0.7,
+                      child: Text(
+                        playlistItemModelObj.text2 ?? '',
+                        style: CustomTextStyles.bodySmallOnPrimaryContainer,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

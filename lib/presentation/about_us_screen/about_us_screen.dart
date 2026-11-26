@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/app_export.dart';
 import '../../core/utils/app_toast.dart';
 import '../../widgets/app_bar/appbar_leading_image.dart';
+import '../../widgets/app_bar/appbar_title.dart';
 import '../../widgets/app_bar/custom_app_bar.dart';
 
 const String kSupportPhoneDisplay = '+966 576 359 762';
@@ -48,7 +49,10 @@ class AboutUsScreen extends StatelessWidget {
         appBar: CustomAppBar(
           leading: AppbarLeadingImage(
             imagePath: ImageConstant.imgArrowLeftPrimary,
+            onTap: () => Navigator.of(context).pop(),
           ),
+          centerTitle: true,
+          title: AppbarTitle(text: 'lbl_about_us'.tr),
         ),
         body: SingleChildScrollView(
           padding: EdgeInsets.symmetric(

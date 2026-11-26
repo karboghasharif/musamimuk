@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_expandable_fab/flutter_expandable_fab.dart';
 
+import '../../../core/app_export.dart';
 import '../../../core/config/editor_ai_config.dart';
 import '../../../core/utils/pref_utils.dart';
 import 'editor_ai_command_bar.dart';
@@ -23,21 +24,12 @@ class DraggableEditorAiFab extends StatefulWidget {
 
 class _DraggableEditorAiFabState extends State<DraggableEditorAiFab> {
   static const double _fabSize = 56;
-  static const double _menuClearance = 280;
 
   Offset? _offset;
   Offset? _dragStartFab;
   Offset? _dragStartGlobal;
   bool _moved = false;
-
-  @override
-  void initState() {
-    super.initState();
-    final saved = PrefUtils().getEditorFabOffset();
-    if (saved != null) {
-      _offset = saved;
-    }
-  }
+  bool _hydratedPrefs = false;
 
   Offset _defaultOffset(Size size, EdgeInsets padding) {
     return Offset(
@@ -59,59 +51,88 @@ class _DraggableEditorAiFabState extends State<DraggableEditorAiFab> {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final size = media.size;
-    final padding = media.padding;
-    final pos = _clamp(
-      _offset ?? _defaultOffset(size, padding),
-      size,
-      padding,
-    );
+    final padding = MediaQuery.paddingOf(context);
 
-    return Positioned(
-      left: pos.dx,
-      top: pos.dy,
-      width: _fabSize + 8,
-      // Extra height so the upward speed-dial children stay hittable.
-      height: _menuClearance,
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: Listener(
-          behavior: HitTestBehavior.translucent,
-          onPointerDown: (e) {
-            _dragStartFab = pos;
-            _dragStartGlobal = e.position;
-            _moved = false;
-          },
-          onPointerMove: (e) {
-            final startFab = _dragStartFab;
-            final startGlobal = _dragStartGlobal;
-            if (startFab == null || startGlobal == null) return;
-            final delta = e.position - startGlobal;
-            if (!_moved && delta.distance < 8) return;
-            _moved = true;
-            setState(() {
-              _offset = _clamp(startFab + delta, size, padding);
-            });
-          },
-          onPointerUp: (_) {
-            if (_moved && _offset != null) {
-              PrefUtils().setEditorFabOffset(_offset!);
+    // Fill the editor Stack and size against *body* constraints — using
+    // MediaQuery.size placed the FAB below the bottom toolbar (S08-01).
+    return Positioned.fill(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final size = Size(constraints.maxWidth, constraints.maxHeight);
+          if (!_hydratedPrefs) {
+            _hydratedPrefs = true;
+            final saved = PrefUtils().getEditorFabOffset();
+            if (saved != null) {
+              final clamped = _clamp(saved, size, padding);
+              // Ignore corrupt prefs saved against full-screen coordinates.
+              if ((clamped - saved).distance <= 2) {
+                _offset = clamped;
+              } else {
+                _offset = null;
+                // Persist a safe default so the next cold start is not off-screen.
+                PrefUtils().setEditorFabOffset(_defaultOffset(size, padding));
+              }
             }
-            _dragStartFab = null;
-            _dragStartGlobal = null;
-            _moved = false;
-          },
-          onPointerCancel: (_) {
-            _dragStartFab = null;
-            _dragStartGlobal = null;
-            _moved = false;
-          },
-          child: MusamiEditorAiExpandableFab(
-            fabKey: widget.fabKey,
-            onOpenMode: widget.onOpenMode,
-          ),
-        ),
+          }
+
+          final pos = _clamp(
+            _offset ?? _defaultOffset(size, padding),
+            size,
+            padding,
+          );
+
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: pos.dx,
+                top: pos.dy,
+                width: _fabSize + 8,
+                height: _fabSize + 8,
+                child: Listener(
+                  behavior: HitTestBehavior.translucent,
+                  onPointerDown: (e) {
+                    _dragStartFab = pos;
+                    _dragStartGlobal = e.position;
+                    _moved = false;
+                  },
+                  onPointerMove: (e) {
+                    final startFab = _dragStartFab;
+                    final startGlobal = _dragStartGlobal;
+                    if (startFab == null || startGlobal == null) return;
+                    final delta = e.position - startGlobal;
+                    if (!_moved && delta.distance < 8) return;
+                    _moved = true;
+                    setState(() {
+                      _offset = _clamp(startFab + delta, size, padding);
+                    });
+                  },
+                  onPointerUp: (_) {
+                    if (_moved && _offset != null) {
+                      PrefUtils().setEditorFabOffset(_offset!);
+                    }
+                    _dragStartFab = null;
+                    _dragStartGlobal = null;
+                    _moved = false;
+                  },
+                  onPointerCancel: (_) {
+                    _dragStartFab = null;
+                    _dragStartGlobal = null;
+                    _moved = false;
+                  },
+                  child: Semantics(
+                    button: true,
+                    label: 'lbl_ai_studio'.tr,
+                    child: MusamiEditorAiExpandableFab(
+                      fabKey: widget.fabKey,
+                      onOpenMode: widget.onOpenMode,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

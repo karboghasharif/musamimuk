@@ -115,19 +115,50 @@ class AppDeepLinkService {
   }
 
   Future<void> _pushWhenNavigatorReady(String route, dynamic args) async {
+    var attempts = 0;
+
     Future<void> attempt() async {
       final nav = NavigatorService.navigatorKey.currentState;
       if (nav == null) {
+        if (attempts++ > 40) {
+          if (kDebugMode) {
+            Logger.log('Deep link nav never ready for $route');
+          }
+          return;
+        }
         SchedulerBinding.instance.addPostFrameCallback((_) {
           unawaited(attempt());
         });
         return;
       }
-      await NavigatorService.pushNamed(route, arguments: args);
+
+      // Wait until the current frame tree is idle — navigating mid-build
+      // caused `_elements.contains(element)` crashes on cold start (DL-01).
+      await SchedulerBinding.instance.endOfFrame;
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      final readyNav = NavigatorService.navigatorKey.currentState;
+      if (readyNav == null) return;
+
+      final current = AppRouteObserver.instance.currentRouteName;
+      if (current == route) {
+        // Already on the destination (e.g. home). Refresh args if needed.
+        if (args != null) {
+          await NavigatorService.pushReplacementNamed(route, arguments: args);
+        }
+        return;
+      }
+
+      // Warm links often fire while Home (or another screen) is already open.
+      // Always push so custom-scheme intents are not silently ignored (S21).
+      final pushed = await NavigatorService.pushNamed(route, arguments: args);
+      if (pushed == null && kDebugMode) {
+        Logger.log('Deep link pushNamed returned null for $route');
+      }
     }
 
-    // Let splash / login replace finish first.
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // Let splash / login replace finish first (cold). Warm links also need a
+    // brief yield so onNewIntent → setIntent → app_links can settle.
+    await Future<void>.delayed(const Duration(milliseconds: 350));
     await attempt();
   }
 

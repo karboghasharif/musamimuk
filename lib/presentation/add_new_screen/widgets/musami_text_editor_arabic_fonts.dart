@@ -260,6 +260,7 @@ class MusamiCustomFontSections extends StatelessWidget {
     required this.library,
     required this.onSelect,
     this.loadingFontKey,
+    this.selectedFontFamily,
     this.query = '',
     this.preferArabicFirst = true,
     this.chipBackground,
@@ -272,6 +273,7 @@ class MusamiCustomFontSections extends StatelessWidget {
   final CustomFontLibrary library;
   final Future<void> Function(CustomFontItem font) onSelect;
   final String? loadingFontKey;
+  final String? selectedFontFamily;
   final String query;
 
   /// When true, Arabic section is listed before English.
@@ -409,6 +411,8 @@ class MusamiCustomFontSections extends StatelessWidget {
                 fontStyle: font.fontStyle,
                 color: previewColor,
               );
+              final isSelected = selectedFontFamily != null &&
+                  selectedFontFamily == font.family;
               return _MusamiFontChip(
                 theme: theme,
                 background: chipBackground,
@@ -423,6 +427,7 @@ class MusamiCustomFontSections extends StatelessWidget {
                     ? Icons.workspace_premium_outlined
                     : null,
                 busy: loadingFontKey == key,
+                selected: isSelected,
                 onTap: () => onSelect(font),
               );
             },
@@ -670,6 +675,7 @@ class _MusamiFontChip extends StatelessWidget {
     this.previewDirection = TextDirection.rtl,
     this.trailing,
     this.busy = false,
+    this.selected = false,
     this.background,
     this.labelColor,
   });
@@ -682,14 +688,23 @@ class _MusamiFontChip extends StatelessWidget {
   final TextDirection previewDirection;
   final IconData? trailing;
   final bool busy;
+  final bool selected;
   final Color? background;
   final Color? labelColor;
 
   @override
   Widget build(BuildContext context) {
+    final bg = background ?? theme.colorScheme.surfaceContainerHighest;
     return Material(
-      color: background ?? theme.colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(10.adaptSize),
+      color: selected
+          ? theme.colorScheme.primary.withValues(alpha: 0.28)
+          : bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10.adaptSize),
+        side: selected
+            ? BorderSide(color: theme.colorScheme.primary, width: 1.5)
+            : BorderSide.none,
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(10.adaptSize),
         onTap: busy ? null : onTap,

@@ -424,9 +424,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             SizedBox(height: AppDs.space2.v),
                             AppText(
-                              session.name?.trim().isNotEmpty == true
-                                  ? session.name!.trim()
-                                  : 'lbl_jonathan_saul'.tr,
+                              () {
+                                final name = session.name?.trim() ?? '';
+                                if (name.isNotEmpty) return name;
+                                final email = session.email?.trim() ?? '';
+                                if (email.isNotEmpty) return email;
+                                return PrefUtils().isGuestAccount()
+                                    ? 'lbl_guest'.tr
+                                    : 'lbl_username'.tr;
+                              }(),
                               variant: AppTextVariant.title,
                               textAlign: TextAlign.center,
                             ),

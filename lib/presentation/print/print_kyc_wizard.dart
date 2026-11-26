@@ -174,21 +174,21 @@ class PrintKycStepHeader extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'lbl_print_step_of'.tr
-                          .replaceAll('{n}', '$step')
-                          .replaceAll('{m}', '$total'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'lbl_print_step_of'.tr
+                .replaceAll('{n}', '$step')
+                .replaceAll('{m}', '$total'),
                       style: AppTypography.caption(theme).copyWith(
                         color: AppDs.atelierBrass,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     SizedBox(height: AppDs.space1.v),
-                    Text(
-                      title,
+          Text(
+            title,
                       style: AppDs.sheetTitle(
                         theme,
                         color: AppDs.textOnDarkPrimary,
@@ -392,7 +392,7 @@ class PrintKycDocSlot extends StatelessWidget {
             child: Container(
               constraints: BoxConstraints(minHeight: 88.v),
               padding: EdgeInsets.all(AppDs.space4.h),
-              decoration: BoxDecoration(
+      decoration: BoxDecoration(
                 color: bg,
                 borderRadius: BorderRadius.circular(AppDs.radiusLg),
                 border: filled
@@ -445,21 +445,21 @@ class PrintKycDocSlot extends StatelessWidget {
                   ),
                   SizedBox(width: AppDs.space3.h),
                   Expanded(
-                    child: Column(
+      child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
                                 label,
                                 style: AppTypography.body(theme).copyWith(
                                   color: AppDs.textOnDarkPrimary,
                                   fontWeight: FontWeight.w700,
                                   fontSize: AppDs.fontSecondary.clamp(14.0, 16.0),
-                                ),
-                              ),
-                            ),
+                  ),
+                ),
+              ),
                             _DocBadge(required: required, filled: filled),
                           ],
                         ),
@@ -495,8 +495,8 @@ class PrintKycDocSlot extends StatelessWidget {
                     ),
                   ),
                   if (filled && onClear != null)
-                    IconButton(
-                      onPressed: onClear,
+                IconButton(
+                  onPressed: onClear,
                       tooltip: 'lbl_print_remove_file'.tr,
                       constraints: BoxConstraints(
                         minWidth: AppDs.minTap,
@@ -513,9 +513,9 @@ class PrintKycDocSlot extends StatelessWidget {
                       Icons.chevron_right_rounded,
                       color: AppDs.textOnDarkDisabled,
                       size: AppDs.iconMd.adaptSize,
-                    ),
-                ],
-              ),
+                ),
+            ],
+          ),
             ),
           ),
         ),
@@ -666,7 +666,7 @@ void showPrintKycDocPreview(BuildContext context, PrintPickedDoc doc) {
                                 size: 56.adaptSize,
                               ),
                               SizedBox(height: AppDs.space3.v),
-                              Text(
+          Text(
                                 doc.name,
                                 textAlign: TextAlign.center,
                                 style: AppTypography.body(Theme.of(ctx)).copyWith(
@@ -675,7 +675,7 @@ void showPrintKycDocPreview(BuildContext context, PrintPickedDoc doc) {
                                 ),
                               ),
                               SizedBox(height: AppDs.space1.v),
-                              Text(
+            Text(
                                 '${(doc.bytes / 1024).toStringAsFixed(0)} KB'
                                 '${doc.extension.isEmpty ? '' : ' · ${doc.extension.toUpperCase()}'}',
                                 style: AppTypography.caption(Theme.of(ctx)),
@@ -816,9 +816,9 @@ class PrintKycDocPreviewGrid extends StatelessWidget {
                                 ).copyWith(
                                   color: AppDs.textOnDarkSecondary,
                                   fontSize: 10.fSize,
-                                ),
-                              ),
-                            ],
+              ),
+            ),
+        ],
                           ),
                         ),
                       ],
@@ -930,7 +930,7 @@ class PrintKycDocSection extends StatelessWidget {
         SizedBox(height: AppDs.space2.v),
         ...requiredKinds.map(
           (kind) => PrintKycDocSlot(
-            kind: kind,
+    kind: kind,
             required: true,
             picked: docs[kind],
             onPick: () => onPick(kind),
@@ -1057,7 +1057,7 @@ class PrintKycStatusBanner extends StatelessWidget {
                   child: Icon(icon, color: color, size: 32.adaptSize),
                 ),
                 SizedBox(height: AppDs.space3.v),
-                Text(
+          Text(
                   headline,
                   textAlign: TextAlign.center,
                   style: AppDs.sheetTitle(theme, color: color),
@@ -1104,22 +1104,22 @@ class PrintKycStatusBanner extends StatelessWidget {
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (onFixDocs != null)
+              children: [
+                if (onFixDocs != null)
                     AppPrimaryButton(
-                      label: 'lbl_print_upload_docs'.tr,
+                    label: 'lbl_print_upload_docs'.tr,
                       onPressed: onFixDocs,
-                    ),
+                  ),
                   if (onFixDocs != null && onEdit != null)
                     SizedBox(height: AppDs.space2.v),
-                  if (onEdit != null)
+                if (onEdit != null)
                     AppSecondaryButton(
                       label: 'lbl_print_edit_profile'.tr,
-                      onPressed: onEdit,
+                    onPressed: onEdit,
                     ),
                 ],
-              ),
-            ),
+                    ),
+                  ),
         ],
       ),
     );
@@ -1144,7 +1144,7 @@ class PrintDocumentList extends StatelessWidget {
           border: Border.all(color: AppDs.atelierHairline(0.12)),
         ),
         child: AppText(
-          'msg_print_no_documents'.tr,
+        'msg_print_no_documents'.tr,
           variant: AppTextVariant.secondary,
           textAlign: TextAlign.center,
         ),
@@ -1231,7 +1231,7 @@ class PrintDocumentList extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    PrintKyc.labelKey(doc.kind).tr,
+                PrintKyc.labelKey(doc.kind).tr,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: AppTypography.caption(theme)
@@ -1242,7 +1242,7 @@ class PrintDocumentList extends StatelessWidget {
                                   ),
                                   SizedBox(height: 2.v),
                                   Text(
-                                    'lbl_print_doc_status_${doc.status}'.tr,
+                'lbl_print_doc_status_${doc.status}'.tr,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: AppTypography.caption(theme)
@@ -1579,9 +1579,9 @@ class PrintKycReviewChips extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-              ),
-            )
-            .toList(),
+            ),
+          )
+          .toList(),
       ),
     );
   }
@@ -1785,10 +1785,10 @@ String? requiredText(String? value) {
   return null;
 }
 
-/// Saudi IBAN: optional at registration. If filled, must be SA + 22 digits
-/// (spaces / Arabic digits ignored via [SaudiIban]).
+/// Saudi IBAN: SA + 22 digits (spaces / Arabic digits ignored via [SaudiIban]).
 String? saudiIbanText(String? value) {
-  if (value == null || value.trim().isEmpty) return null;
+  final required = requiredText(value);
+  if (required != null) return required;
   return switch (SaudiIban.validationFailure(value)) {
     null => null,
     SaudiIban.reasonFormat => 'msg_print_iban_format'.tr,

@@ -46,24 +46,33 @@ class UserSession {
       };
 
   factory UserSession.fromJson(Map<String, dynamic> json) {
+    // Unwrap accidental `{ user: {...} }` nesting (session refresh bug).
+    final nested = json['user'];
+    final source = nested is Map
+        ? nested.cast<String, dynamic>()
+        : json;
+    final name = apiParseString(source['name']).trim();
+    final email = apiParseString(source['email']).trim();
+    final image = apiParseString(source['image']).trim();
+    final country = apiParseString(source['country']).trim();
+    final bio = apiParseString(source['bio']).trim();
+    final role = apiParseString(source['role']).trim();
+    final roleLabel = apiParseString(source['role_label']).trim();
+    final plan = apiParseString(source['subscription_plan']).trim();
     return UserSession(
-      id: (json['id'] is int)
-          ? json['id'] as int
-          : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
-      name: json['name'] as String?,
-      email: json['email'] as String?,
-      image: _normOpt(json['image'] as String?),
-      country: json['country'] as String?,
-      bio: json['bio'] as String?,
-      roleId: (json['role_id'] is int)
-          ? json['role_id'] as int
-          : int.tryParse(json['role_id']?.toString() ?? ''),
-      role: json['role'] as String?,
-      roleLabel: json['role_label'] as String?,
-      isGuest: _resolveIsGuest(json),
+      id: apiParseInt(source['id']),
+      name: name.isEmpty ? null : name,
+      email: email.isEmpty ? null : email,
+      image: _normOpt(image.isEmpty ? null : image),
+      country: country.isEmpty ? null : country,
+      bio: bio.isEmpty ? null : bio,
+      roleId: source['role_id'] == null ? null : apiParseInt(source['role_id']),
+      role: role.isEmpty ? null : role,
+      roleLabel: roleLabel.isEmpty ? null : roleLabel,
+      isGuest: _resolveIsGuest(source),
       canAccessAdminPortal:
-          apiParseBool(json['can_access_admin_portal']) ?? false,
-      subscriptionPlan: json['subscription_plan'] as String?,
+          apiParseBool(source['can_access_admin_portal']) ?? false,
+      subscriptionPlan: plan.isEmpty ? null : plan,
     );
   }
 

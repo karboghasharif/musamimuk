@@ -62,15 +62,24 @@ Future<void> saveExportedDesignToGallery(
       return;
     }
 
-    final dir = await getTemporaryDirectory();
     final stamp = DateTime.now().millisecondsSinceEpoch;
-    final ext = exportFileType.fileExtension;
     final safe = _sanitizePreferredGalleryBase(preferredBaseName);
     final stem = safe == null ? 'musami_gal_$stamp' : '${safe}_$stamp';
-    tmp = File('${dir.path}/$stem$ext');
-    await tmp.writeAsBytes(bytes);
 
-    await Gal.putImage(tmp.path, album: 'Musamimuk');
+    // putImageBytes preserves PNG/JPEG from magic bytes (S09-02).
+    try {
+      await Gal.putImageBytes(
+        bytes,
+        album: 'Musamimuk',
+        name: stem,
+      );
+    } catch (_) {
+      final dir = await getTemporaryDirectory();
+      final ext = exportFileType.fileExtension;
+      tmp = File('${dir.path}/$stem$ext');
+      await tmp.writeAsBytes(bytes);
+      await Gal.putImage(tmp.path, album: 'Musamimuk');
+    }
 
     if (!quietSuccess && context.mounted) {
       showAppToast(

@@ -199,6 +199,27 @@ class MyApp extends StatelessWidget {
                         },
                         initialRoute: AppRoutes.initialRoute,
                         routes: AppRoutes.routes,
+                        // Cold-start deep links (musamimuk://open/…) arrive as the
+                        // Flutter initial route. Always boot splash; AppDeepLinkService
+                        // routes after markNavigationReady (avoids DL-01 black screen).
+                        onGenerateInitialRoutes: (String initialRouteName) {
+                          return [
+                            MaterialPageRoute<void>(
+                              settings: const RouteSettings(
+                                name: AppRoutes.initialRoute,
+                              ),
+                              builder: AppRoutes.routes[AppRoutes.initialRoute]!,
+                            ),
+                          ];
+                        },
+                        onUnknownRoute: (settings) {
+                          return MaterialPageRoute<void>(
+                            settings: const RouteSettings(
+                              name: AppRoutes.initialRoute,
+                            ),
+                            builder: AppRoutes.routes[AppRoutes.initialRoute]!,
+                          );
+                        },
                       ),
                     );
                   },

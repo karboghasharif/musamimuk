@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -14,12 +15,21 @@ import 'app_toast.dart';
 import 'design_state_history.dart';
 
 /// Loads a saved design from the authenticated redesign endpoint and opens it.
-Future<void> openDesignForRedesign(
+///
+/// Returns `true` when the editor route was pushed successfully.
+Future<bool> openDesignForRedesign(
   BuildContext context, {
   required int designId,
   bool cloneBeforeOpening = false,
 }) async {
-  if (!SessionManager.instance.requireAuthenticated()) return;
+  if (designId <= 0) {
+    showAppToast(
+      'msg_redesign_load_failed'.tr,
+      type: ToastificationType.error,
+    );
+    return false;
+  }
+  if (!SessionManager.instance.requireAuthenticated()) return false;
 
   _showRedesignLoading(context);
   try {
@@ -32,25 +42,28 @@ Future<void> openDesignForRedesign(
       case PrepareRedesignSuccess(design: final loadedDesign):
         design = loadedDesign;
       case PrepareRedesignFailure(:final message):
-        if (!context.mounted) return;
+        if (!context.mounted) return false;
         _closeRedesignLoading(context);
-        showAppToast(message, type: ToastificationType.error);
-        return;
+        showAppToast(
+          message.trim().isEmpty ? 'msg_redesign_load_failed'.tr : message,
+          type: ToastificationType.error,
+        );
+        return false;
     }
 
     final bytes = await _downloadPreview(design.fileUrl);
-    if (!context.mounted) return;
+    if (!context.mounted) return false;
     _closeRedesignLoading(context);
     if (bytes == null || bytes.isEmpty) {
       showAppToast(
         'msg_redesign_load_failed'.tr,
         type: ToastificationType.error,
       );
-      return;
+      return false;
     }
 
     final canvasSize = await _resolveCanvasSize(design, bytes);
-    if (!context.mounted) return;
+    if (!context.mounted) return false;
     // Envelope → active page size + PIE history; legacy → full design_data.
     final envelope = tryParseMusamiDocument(design.designDataJson);
     final resolvedSize = envelope != null
@@ -67,32 +80,37 @@ Future<void> openDesignForRedesign(
       );
     }
 
-    await NavigatorService.pushNamed(
-      AppRoutes.screen3AddNewScreen,
-      arguments: <String, dynamic>{
-        'width': resolvedSize.width,
-        'height': resolvedSize.height,
-        'unit': 'px',
-        'presetName': design.name.trim().isNotEmpty
-            ? design.name.trim()
-            : 'lbl_redesign'.tr,
-        'designId': design.id,
-        'designVisibility': design.visibility,
-        'generatedAssetIds': design.generatedAssets
-            .map((asset) => asset.id)
-            .toList(growable: false),
-        if (!hasEditableHistory) 'backgroundImageBytes': bytes,
-        // Pass full raw (envelope or legacy) so the editor can restore all pages.
-        if (hasEditableHistory) 'designHistoryJson': design.designDataJson,
-      },
+    // Do not await the editor route — it completes only when the user leaves.
+    unawaited(
+      NavigatorService.pushNamed(
+        AppRoutes.screen3AddNewScreen,
+        arguments: <String, dynamic>{
+          'width': resolvedSize.width,
+          'height': resolvedSize.height,
+          'unit': 'px',
+          'presetName': design.name.trim().isNotEmpty
+              ? design.name.trim()
+              : 'lbl_redesign'.tr,
+          'designId': design.id,
+          'designVisibility': design.visibility,
+          'generatedAssetIds': design.generatedAssets
+              .map((asset) => asset.id)
+              .toList(growable: false),
+          if (!hasEditableHistory) 'backgroundImageBytes': bytes,
+          // Pass full raw (envelope or legacy) so the editor can restore all pages.
+          if (hasEditableHistory) 'designHistoryJson': design.designDataJson,
+        },
+      ),
     );
+    return true;
   } catch (_) {
-    if (!context.mounted) return;
+    if (!context.mounted) return false;
     _closeRedesignLoading(context);
     showAppToast(
       'Design could not be opened. Please try again.',
       type: ToastificationType.error,
     );
+    return false;
   }
 }
 

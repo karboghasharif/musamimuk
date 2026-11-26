@@ -104,12 +104,17 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         itemBuilder: (context, index) {
           final item = _items[index];
           return InkWell(
-            onTap: () => showDesignPreviewSheet(
-              context,
-              imageRef: item.fileUrl,
-              designId: item.id,
-              title: item.name,
-            ),
+            onTap: () async {
+              await showDesignPreviewSheet(
+                context,
+                imageRef: item.fileUrl,
+                designId: item.id,
+                title: item.name,
+                enableRedesign: true,
+                initiallyFavorited: true,
+              );
+              if (mounted) await _load();
+            },
             child: ClipRRect(
               borderRadius: BorderRadius.circular(AppDs.radiusMd.adaptSize),
               child: CustomImageView(

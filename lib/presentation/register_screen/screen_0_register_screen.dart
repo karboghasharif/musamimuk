@@ -62,7 +62,7 @@ class _Screen0RegisterScreenState extends State<Screen0RegisterScreen> {
           );
         }
       },
-      child: Scaffold(
+        child: Scaffold(
         backgroundColor: AppDs.atelierInk,
         resizeToAvoidBottomInset: true,
         body: BlocBuilder<Screen0RegisterBloc, Screen0RegisterState>(
@@ -114,15 +114,15 @@ class _Screen0RegisterScreenState extends State<Screen0RegisterScreen> {
                                     ],
                                     SizedBox(height: AppDs.space5.v),
                                     if (!_canContinueExisting(state)) ...[
-                                      _buildUserProfile(context),
-                                      SizedBox(height: AppDs.space3.v),
-                                      _buildEmailOrMobileField(context),
-                                      SizedBox(height: AppDs.space3.v),
-                                      _buildPasswordField(context),
-                                      _buildPasswordStrengthFeedback(),
-                                      SizedBox(height: AppDs.space3.v),
-                                      _buildPasswordConfirmationField(context),
-                                      _buildConfirmMatchFeedback(),
+                            _buildUserProfile(context),
+                            SizedBox(height: AppDs.space3.v),
+                            _buildEmailOrMobileField(context),
+                            SizedBox(height: AppDs.space3.v),
+                            _buildPasswordField(context),
+                            _buildPasswordStrengthFeedback(),
+                            SizedBox(height: AppDs.space3.v),
+                            _buildPasswordConfirmationField(context),
+                            _buildConfirmMatchFeedback(),
                                       SizedBox(height: AppDs.space3.v),
                                       _buildReferralCodeField(context),
                                       SizedBox(height: AppDs.space6.v),
@@ -213,68 +213,68 @@ class _Screen0RegisterScreenState extends State<Screen0RegisterScreen> {
 
   Widget _buildUserProfile(BuildContext context) {
     return BlocSelector<Screen0RegisterBloc, Screen0RegisterState,
-        TextEditingController?>(
-      selector: (state) => state.userProfileController,
-      builder: (context, userProfileController) {
+          TextEditingController?>(
+        selector: (state) => state.userProfileController,
+        builder: (context, userProfileController) {
         return AppTextField(
-          controller: userProfileController,
+            controller: userProfileController,
           label: 'lbl_name_or_username'.tr,
           hintText: 'lbl_name_or_username'.tr,
           prefixIcon: Icons.person_outline_rounded,
-          textInputAction: TextInputAction.next,
+            textInputAction: TextInputAction.next,
           onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
-          validator: (value) {
-            final t = value?.trim() ?? '';
-            if (t.length < 2) {
+            validator: (value) {
+              final t = value?.trim() ?? '';
+              if (t.length < 2) {
               return 'err_msg_please_enter_valid_text'.tr;
-            }
-            return null;
-          },
-        );
-      },
+              }
+              return null;
+            },
+          );
+        },
     );
   }
 
   Widget _buildEmailOrMobileField(BuildContext context) {
     return BlocSelector<Screen0RegisterBloc, Screen0RegisterState,
-        TextEditingController?>(
-      selector: (state) => state.emailFieldController,
-      builder: (context, emailFieldController) {
+          TextEditingController?>(
+        selector: (state) => state.emailFieldController,
+        builder: (context, emailFieldController) {
         return AppTextField(
-          controller: emailFieldController,
+            controller: emailFieldController,
           label: 'lbl_email_or_mobile'.tr,
           hintText: 'lbl_email_or_mobile'.tr,
           prefixIcon: Icons.mail_outline_rounded,
           textInputType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.next,
+            textInputAction: TextInputAction.next,
           onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
           onChanged: (_) => _refresh(),
-          validator: (value) {
-            if (!isValidEmailOrPhone(value, isRequired: true)) {
+            validator: (value) {
+              if (!isValidEmailOrPhone(value, isRequired: true)) {
               return 'err_msg_please_enter_valid_email_or_phone'.tr;
-            }
-            return null;
-          },
-        );
-      },
+              }
+              return null;
+            },
+          );
+        },
     );
   }
 
   Widget _buildPasswordField(BuildContext context) {
     return BlocBuilder<Screen0RegisterBloc, Screen0RegisterState>(
       buildWhen: (prev, curr) => prev.isShowPassword != curr.isShowPassword,
-      builder: (context, state) {
-        return Column(
+        builder: (context, state) {
+          return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+            children: [
             AppTextField(
-              controller: state.passwordFieldController,
+                controller: state.passwordFieldController,
               label: 'lbl_password'.tr,
               hintText: 'lbl_password'.tr,
               prefixIcon: Icons.lock_outline_rounded,
               obscureText: state.isShowPassword,
-              textInputAction: TextInputAction.next,
-              onChanged: (_) => _refresh(),
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => _refresh(),
               onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
               suffix: Semantics(
                 label: state.isShowPassword
@@ -284,7 +284,7 @@ class _Screen0RegisterScreenState extends State<Screen0RegisterScreen> {
                 child: IconButton(
                   onPressed: () {
                     context.read<Screen0RegisterBloc>().add(
-                          ChangePasswordVisibilityEvent(
+                        ChangePasswordVisibilityEvent(
                             value: !state.isShowPassword,
                           ),
                         );
@@ -297,25 +297,25 @@ class _Screen0RegisterScreenState extends State<Screen0RegisterScreen> {
                     color: AppDs.textOnDarkSecondary,
                   ),
                 ),
-              ),
-              validator: (value) {
-                if (value == null ||
-                    (!isValidPassword(value, isRequired: true))) {
+                ),
+                validator: (value) {
+                  if (value == null ||
+                      (!isValidPassword(value, isRequired: true))) {
                   return 'err_msg_please_enter_valid_password'.tr;
-                }
-                return null;
-              },
-            ),
-            Padding(
+                  }
+                  return null;
+                },
+              ),
+              Padding(
               padding: EdgeInsets.only(top: AppDs.space2.v),
               child: AppText(
-                'msg_password_requirements_hint'.tr,
+                  'msg_password_requirements_hint'.tr,
                 variant: AppTextVariant.caption,
               ),
-            ),
-          ],
-        );
-      },
+              ),
+            ],
+          );
+        },
     );
   }
 
@@ -359,15 +359,15 @@ class _Screen0RegisterScreenState extends State<Screen0RegisterScreen> {
   Widget _buildPasswordConfirmationField(BuildContext context) {
     return BlocBuilder<Screen0RegisterBloc, Screen0RegisterState>(
       buildWhen: (prev, curr) => prev.isShowPassword != curr.isShowPassword,
-      builder: (context, state) {
+        builder: (context, state) {
         return AppTextField(
-          controller: state.passwordConfirmationController,
+            controller: state.passwordConfirmationController,
           label: 'lbl_confirm_password'.tr,
           hintText: 'lbl_confirm_password'.tr,
           prefixIcon: Icons.lock_outline_rounded,
           obscureText: state.isShowPassword,
-          textInputAction: TextInputAction.done,
-          onChanged: (_) => _refresh(),
+            textInputAction: TextInputAction.done,
+            onChanged: (_) => _refresh(),
           onFieldSubmitted: (_) => _onTapRegister(context),
           suffix: Semantics(
             label: state.isShowPassword ? 'Show password' : 'Hide password',
@@ -375,7 +375,7 @@ class _Screen0RegisterScreenState extends State<Screen0RegisterScreen> {
             child: IconButton(
               onPressed: () {
                 context.read<Screen0RegisterBloc>().add(
-                      ChangePasswordVisibilityEvent(
+                    ChangePasswordVisibilityEvent(
                         value: !state.isShowPassword,
                       ),
                     );
@@ -389,8 +389,8 @@ class _Screen0RegisterScreenState extends State<Screen0RegisterScreen> {
               ),
             ),
           ),
-          validator: (value) {
-            if (value == null || value.isEmpty) {
+            validator: (value) {
+              if (value == null || value.isEmpty) {
               return 'err_msg_please_enter_valid_password'.tr;
             }
             final password = context
@@ -399,11 +399,11 @@ class _Screen0RegisterScreenState extends State<Screen0RegisterScreen> {
                     .passwordFieldController
                     ?.text ??
                 '';
-            if (value != password) {
+              if (value != password) {
               return 'err_msg_passwords_do_not_match'.tr;
-            }
-            return null;
-          },
+              }
+              return null;
+            },
         );
       },
     );
@@ -688,8 +688,8 @@ class _Screen0RegisterScreenState extends State<Screen0RegisterScreen> {
               ),
             AppPrimaryButton(
               label: label,
-              isLoading: state.isLoading,
-              onPressed: () => _onTapRegister(context),
+          isLoading: state.isLoading,
+          onPressed: () => _onTapRegister(context),
             ),
           ],
         );

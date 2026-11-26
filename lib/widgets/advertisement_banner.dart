@@ -19,6 +19,7 @@ class AdvertisementBanner extends StatefulWidget {
     required this.placement,
     this.limit = 5,
     this.height,
+    this.maxHeight,
     this.aspectRatio = 16 / 5,
     this.borderRadius,
     this.fallback,
@@ -32,6 +33,10 @@ class AdvertisementBanner extends StatefulWidget {
 
   /// Fixed height (e.g. compact editor strip). When null, uses [aspectRatio].
   final double? height;
+
+  /// Caps computed aspect-ratio height (iPad / large widths). Ignored when
+  /// [height] is set.
+  final double? maxHeight;
 
   /// Used when [height] is null for a responsive full-width banner.
   final double aspectRatio;
@@ -231,9 +236,23 @@ class AdvertisementBannerState extends State<AdvertisementBanner> {
 
   Widget _wrapSize({required Widget child}) {
     if (widget.height != null) {
-      return SizedBox(height: widget.height, child: child);
+      return SizedBox(
+        width: double.infinity,
+        height: widget.height,
+        child: child,
+      );
     }
-    return AspectRatio(aspectRatio: widget.aspectRatio, child: child);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        var height = width / widget.aspectRatio;
+        final cap = widget.maxHeight;
+        if (cap != null && height > cap) {
+          height = cap;
+        }
+        return SizedBox(width: width, height: height, child: child);
+      },
+    );
   }
 
   Widget _loadingPlaceholder(BorderRadius radius, ColorScheme cs) {

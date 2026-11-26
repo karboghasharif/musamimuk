@@ -58,6 +58,8 @@ class ScreenTwentythreeBloc
       await NavigatorService.popAndPushNamed(AppRoutes.screen0LoginScreen);
     }
     // Apply any cold-start / pending App Link after the root screen is ready.
+    // Defer past the first settled frame to avoid element-tree assert (DL-01).
+    await Future<void>.delayed(const Duration(milliseconds: 250));
     AppDeepLinkService.instance.markNavigationReady();
   }
 }

@@ -72,9 +72,7 @@ class _AuthSessionInterceptor extends Interceptor {
     final mapped = err.copyWith(message: friendly);
 
     if (ApiErrorMapper.shouldExpireSession(err)) {
-      unawaited(
-        SessionManager.instance.handleSessionExpired(message: friendly),
-      );
+      unawaited(_confirmThenExpire(err, friendly));
     } else if (ApiErrorMapper.isGuestForbidden(err)) {
       SessionManager.instance.handleGuestForbidden(message: friendly);
     } else if (ApiErrorMapper.isInsufficientCoins(err)) {
@@ -87,6 +85,41 @@ class _AuthSessionInterceptor extends Interceptor {
     }
 
     handler.next(mapped);
+  }
+
+  /// AUTH-01: a single endpoint 401 must not wipe a still-valid session.
+  Future<void> _confirmThenExpire(DioException err, String friendly) async {
+    final path = err.requestOptions.path.toLowerCase();
+    // The session probe itself failing is authoritative — expire immediately.
+    if (path.contains('user/session')) {
+      await SessionManager.instance.handleSessionExpired(message: friendly);
+      return;
+    }
+
+    final token = PrefUtils().getToken();
+    if (token == null || token.isEmpty) {
+      await SessionManager.instance.handleSessionExpired(message: friendly);
+      return;
+    }
+
+    try {
+      final probe = await ApiClient().dio.get<Map<String, dynamic>>(
+        'user/session',
+        options: Options(
+          extra: const {ApiErrorMapper.skipSessionHandlingKey: true},
+          validateStatus: (code) => code != null && code < 500,
+        ),
+      );
+      if (probe.statusCode == 200) {
+        // Token still good — surface the route error without logging out.
+        return;
+      }
+    } catch (_) {
+      // Probe network failure: keep session; do not force logout.
+      return;
+    }
+
+    await SessionManager.instance.handleSessionExpired(message: friendly);
   }
 }
 

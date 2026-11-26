@@ -44,6 +44,12 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
   bool _chatting = false;
   String? _error;
 
+  bool get _hasPrintRequest {
+    final request = widget.request;
+    if (request == null) return false;
+    return apiParseInt(request['designId']) > 0;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -82,12 +88,22 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
         designId: apiParseInt(request['designId']),
         spec: specMap is Map
             ? PrintSpec.fromJson(specMap.cast<String, dynamic>())
-            : const PrintSpec(sizeId: 'a4', quantity: 100, sides: 1, color: 'color', paper: '80gsm'),
+            : const PrintSpec(
+                sizeId: 'a4',
+                quantity: 100,
+                sides: 1,
+                color: 'color',
+                paper: '80gsm',
+              ),
         shopId: widget.shopId,
         fulfillment: request['fulfillment']?.toString(),
         dropoffAddress: request['dropoffAddress']?.toString(),
-        dropoffLat: request['dropoffLat'] is num ? (request['dropoffLat'] as num).toDouble() : null,
-        dropoffLng: request['dropoffLng'] is num ? (request['dropoffLng'] as num).toDouble() : null,
+        dropoffLat: request['dropoffLat'] is num
+            ? (request['dropoffLat'] as num).toDouble()
+            : null,
+        dropoffLng: request['dropoffLng'] is num
+            ? (request['dropoffLng'] as num).toDouble()
+            : null,
       );
     } else {
       result = await _repo.startChat(
@@ -117,9 +133,73 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
     );
   }
 
+  String _serviceLabel(String raw) {
+    final key = 'lbl_print_service_$raw';
+    final translated = key.tr;
+    if (translated != key) return translated;
+    return raw
+        .replaceAll('_', ' ')
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
+  }
+
+  String _formatHours(Map<String, dynamic> hours) {
+    if (hours.isEmpty) return '';
+    final open = hours['open']?.toString().trim() ?? '';
+    final close = hours['close']?.toString().trim() ?? '';
+    if (open.isEmpty && close.isEmpty) return '';
+    if (open.isNotEmpty && close.isNotEmpty) {
+      return '$open – $close';
+    }
+    return open.isNotEmpty ? open : close;
+  }
+
+  String _ordersLabel(int count) {
+    final key = count == 1
+        ? 'msg_print_orders_completed_one'
+        : 'msg_print_orders_completed';
+    final translated = key.tr;
+    if (translated.contains('{count}')) {
+      return translated.replaceAll('{count}', '$count');
+    }
+    if (count == 1) return '1 ${'lbl_print_order_singular'.tr}';
+    return '$count ${'lbl_print_orders'.tr}';
+  }
+
+  List<String> _requestSummaryLines() {
+    final request = widget.request;
+    if (request == null) return const [];
+    final lines = <String>[];
+    final specMap = request['spec'];
+    if (specMap is Map) {
+      final spec = PrintSpec.fromJson(specMap.cast<String, dynamic>());
+      final sizeKey = 'lbl_print_size_${spec.sizeId}';
+      final sizeLabel = sizeKey.tr == sizeKey ? spec.sizeId : sizeKey.tr;
+      lines.add('${'lbl_print_size'.tr}: $sizeLabel');
+      lines.add('${'lbl_print_quantity'.tr}: ${spec.quantity}');
+      lines.add('${'lbl_print_paper'.tr}: ${spec.paper}');
+      lines.add(
+        '${'lbl_print_sides'.tr}: ${spec.sides == 2 ? 'lbl_print_sides_double'.tr : 'lbl_print_sides_single'.tr}',
+      );
+      lines.add(
+        '${'lbl_print_ink'.tr}: ${spec.color == 'bw' || spec.color == 'black_white' ? 'lbl_print_ink_bw'.tr : 'lbl_print_ink_color'.tr}',
+      );
+    }
+    final fulfillment = request['fulfillment']?.toString();
+    if (fulfillment != null && fulfillment.isNotEmpty) {
+      lines.add(
+        '${'lbl_print_fulfillment'.tr}: ${fulfillment == 'delivery' ? 'lbl_print_deliver_to_me'.tr : 'lbl_print_pick_up'.tr}',
+      );
+    }
+    return lines;
+  }
+
   @override
   Widget build(BuildContext context) {
     final shop = _shop;
+    final requestLines = _requestSummaryLines();
     return PrintScaffold(
       title: shop?.name ?? 'lbl_print_shop_profile'.tr,
       body: _loading
@@ -134,6 +214,43 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
           : ListView(
               padding: EdgeInsets.all(16.h),
               children: [
+                if (requestLines.isNotEmpty) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.all(12.h),
+                    decoration: BoxDecoration(
+                      color: AppDs.surfaceRaised,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppDs.printGold.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'lbl_print_request_summary'.tr,
+                          style: TextStyle(
+                            color: AppDs.printGold,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.fSize,
+                          ),
+                        ),
+                        SizedBox(height: 6.v),
+                        ...requestLines.map(
+                          (line) => Padding(
+                            padding: EdgeInsets.only(bottom: 2.v),
+                            child: Text(
+                              line,
+                              style: const TextStyle(color: Colors.white70),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: 16.v),
+                ],
                 Row(
                   children: [
                     Expanded(
@@ -164,7 +281,7 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
                   ),
                 SizedBox(height: 8.v),
                 Text(
-                  '${shop.rating.toStringAsFixed(1)} ★ · ${shop.completedOrders} ${'lbl_print_orders'.tr}',
+                  '${shop.rating.toStringAsFixed(1)} ★ · ${_ordersLabel(shop.completedOrders)}',
                   style: const TextStyle(color: Colors.white),
                 ),
                 if (shop.address != null)
@@ -177,19 +294,45 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
                   shop.about ?? '',
                   style: const TextStyle(color: Colors.white70),
                 ),
-                SizedBox(height: 12.v),
-                Wrap(
-                  spacing: 8,
-                  children: shop.services
-                      .map(
-                        (s) => Chip(
-                          label: Text(s),
-                          backgroundColor: AppDs.surfaceRaised,
-                          labelStyle: const TextStyle(color: Colors.white),
-                        ),
-                      )
-                      .toList(),
-                ),
+                if (_formatHours(shop.hours).isNotEmpty) ...[
+                  SizedBox(height: 12.v),
+                  Text(
+                    'lbl_print_hours'.tr,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  SizedBox(height: 4.v),
+                  Text(
+                    _formatHours(shop.hours),
+                    style: const TextStyle(color: AppDs.textOnDarkSecondary),
+                  ),
+                ],
+                if (shop.services.isNotEmpty) ...[
+                  SizedBox(height: 12.v),
+                  Text(
+                    'lbl_print_services'.tr,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  SizedBox(height: 8.v),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: shop.services
+                        .map(
+                          (s) => Chip(
+                            label: Text(_serviceLabel(s)),
+                            backgroundColor: AppDs.surfaceRaised,
+                            labelStyle: const TextStyle(color: Colors.white),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
                 SizedBox(height: 16.v),
                 Text(
                   'lbl_print_verified_reviews'.tr,
@@ -202,7 +345,9 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
                 PrintVerifiedReviewList(reviews: _reviews),
                 SizedBox(height: 24.v),
                 PrintGoldButton(
-                  label: 'lbl_print_chat'.tr,
+                  label: _hasPrintRequest
+                      ? 'lbl_print_request_quote'.tr
+                      : 'lbl_print_chat'.tr,
                   loading: _chatting,
                   onPressed: _chat,
                 ),

@@ -314,9 +314,15 @@ class AiStudioChrome {
   }
 
   static void applyWallet(BuildContext context, EditorAiApiService api) {
+    if (!context.mounted) return;
+    final bloc = context.read<WalletBloc>();
     final wallet = api.lastWalletFromResponse;
-    if (wallet == null || !context.mounted) return;
-    context.read<WalletBloc>().add(WalletApplyServerBalanceEvent(wallet));
+    if (wallet != null) {
+      bloc.add(WalletApplyServerBalanceEvent(wallet));
+    }
+    // Always refresh so Home / AI Studio badges stay in sync when the AI
+    // response omits a nested wallet snapshot.
+    bloc.add(const WalletRefreshEvent());
   }
 
   static String friendlyAiError(Object error) {

@@ -12,6 +12,9 @@ final Map<String, String> enUs = {
   "lbl_email_or_mobile": "Email or mobile number",
   "err_msg_please_enter_valid_email_or_phone":
       "Please enter a valid email or mobile number",
+  "err_msg_please_enter_valid_text": "Please enter a valid name.",
+  "err_msg_please_enter_valid_password":
+      "Please enter a valid password (at least 8 characters).",
   "err_msg_passwords_do_not_match": "Passwords do not match",
   "msg_password_requirements_hint":
       "At least 8 characters, including uppercase, lowercase, a number, and a symbol (no spaces).",
@@ -94,6 +97,8 @@ final Map<String, String> enUs = {
   "lbl_new_design": "New Design",
   "lbl_premium_plan": "Premium plan",
   "lbl_settings": "Settings",
+  "msg_settings_language_hint": "Choose English, Arabic, or follow the system.",
+  "msg_settings_profile_hint": "Name, photo, plan, and account security.",
   "lbl_tutorials": "Tutorials",
   "lbl_ai_studio": "AI Studio",
   "lbl_chatgpt": "ChatGPT",
@@ -1140,10 +1145,23 @@ final Map<String, String> enUs = {
   "msg_print_orders_completed": "{count} orders completed",
   "msg_print_no_shops_nearby":
       "No print shops found within 25 km. Try again with location on, or relax Open now.",
+  "msg_print_no_shops_nearby_filters":
+      "No print shops found within 25 km for these filters. Try another sort, turn Open now back on, or move closer.",
   "lbl_print_verified": "Verified",
   "lbl_print_shop_profile": "Shop",
   "lbl_print_orders": "orders",
   "lbl_print_chat": "Chat",
+  "lbl_print_request_quote": "Request quote",
+  "lbl_print_request_summary": "Your print request",
+  "msg_print_shops_with_specs":
+      "Showing shops for your print request. Open a shop to review specs and request a quote.",
+  "lbl_print_order_singular": "order",
+  "msg_print_orders_completed_one": "1 order completed",
+  "lbl_print_service_business_cards": "Business cards",
+  "lbl_print_service_flyers": "Flyers",
+  "lbl_print_service_banners": "Banners",
+  "lbl_print_service_stickers": "Stickers",
+  "lbl_print_service_large_format": "Large format",
   "lbl_print_chats": "Print chats",
   "lbl_print_conversations": "Conversations",
   "lbl_print_nav_orders": "Orders",

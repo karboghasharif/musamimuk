@@ -2,7 +2,7 @@
 
 **Document version:** v1  
 **Last updated:** 2026-10-26  
-**Product:** Musamimuk (Arabic: مساميمك)  
+**Product:** Musamimuk (Arabic: مصممك)  
 **Sites / apps:** [musamimuk.com](https://musamimuk.com/) · Google Play `com.musamimuk.app` · iOS `com.musamimuk.ios.app`  
 **Sister repos:** Flutter app · Laravel API (`Musamimuk 3`) · React admin / marketing site (`editor 2`)
 
@@ -113,7 +113,7 @@
 - (gap — capture from reviews/support) Likely directions: “I need Arabic fonts that look right,” “remove background for product photo,” “make Instagram post on phone,” “design for Ramadan”
 
 **How they describe us:**
-- From our own copy (not yet customer-verbatim): “all-in-one design studio,” “AI photo editor and design maker,” “create standout designs,” “مساميمك”
+- From our own copy (not yet customer-verbatim): “all-in-one design studio,” “AI photo editor and design maker,” “create standout designs,” “مصممك”
 
 **Words to use:**
 - Design maker, AI photo editor, remove backgrounds, templates, My Designs, design contests, Musamimuk Coins, Musamimuk Pro, AI Studio, editable designs, Arabic fonts, QR codes, on your phone
@@ -125,7 +125,7 @@
 **Glossary:**
 | Term | Meaning |
 |------|---------|
-| Musamimuk / مساميمك | Product brand (note: some internal docs spell “Musammimuk”) |
+| Musamimuk / مصممك | Product brand (note: some internal docs spell “Musammimuk”) |
 | My Designs | User’s saved design library (public or private) |
 | Online Designs / templates | Public catalog users can browse and redesign |
 | AI Studio | In-app ChatGPT surfaces: images, designs, chat, vision |
@@ -153,7 +153,7 @@
 - Sales / store listing: Benefit + capability, free download CTA, no superlative stacks
 - Social: Show real designs, contest winners, before/after BG removal; light personality OK
 
-**Terms we own:** Musamimuk, مساميمك, Musamimuk Coins, Musamimuk Pro, AI Studio, My Designs, Online Designs
+**Terms we own:** Musamimuk, مصممك, Musamimuk Coins, Musamimuk Pro, AI Studio, My Designs, Online Designs
 
 **Never use (and why):**
 - “All-in-one platform” as empty category speak — we say what the all-in-one actually includes

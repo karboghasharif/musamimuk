@@ -219,12 +219,19 @@ class DesignRepository {
   }
 
   /// GET `design/list?per_page=..` (legacy v1).
-  Future<DesignListResult> list({int perPage = 20}) async {
+  ///
+  /// When [mineOnly] is true, returns the signed-in owner's library
+  /// (`mine=1`), including private designs.
+  Future<DesignListResult> list({
+    int perPage = 20,
+    bool mineOnly = false,
+  }) async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(
         'design/list',
         queryParameters: <String, dynamic>{
           'per_page': perPage.clamp(1, 100).toString(),
+          if (mineOnly) 'mine': '1',
         },
       );
       final data = response.data;

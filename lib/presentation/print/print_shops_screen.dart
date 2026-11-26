@@ -21,7 +21,9 @@ class PrintShopsScreen extends StatefulWidget {
   static Widget builder(BuildContext context) {
     final args = ModalRoute.of(context)?.settings.arguments;
     final map = args is Map ? args.cast<String, dynamic>() : <String, dynamic>{};
-    final request = map['designId'] != null ? map : null;
+    // Carry print specs / design when opened from Print settings (S16-11).
+    final hasRequest = map['designId'] != null || map['spec'] != null;
+    final request = hasRequest ? map : null;
     return PrintShopsScreen(
       orderId: apiParseInt(map['orderId']),
       request: request,
@@ -94,16 +96,49 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
     );
     if (!mounted) return;
     if (result is PrintFailure<List<PrintShopSummary>>) {
+      final msg = result.message.trim();
       setState(() {
+        _shops = const [];
         _loading = false;
-        _error = result.message;
+        // Never leave a blank body on empty failure text (S16-01).
+        _error = msg.isEmpty ? 'msg_print_no_shops_nearby'.tr : msg;
       });
       return;
     }
     setState(() {
       _shops = (result as PrintSuccess<List<PrintShopSummary>>).data;
       _loading = false;
+      _error = null;
     });
+  }
+
+  String get _emptyNearbyMessage {
+    if (_openNow) {
+      return 'msg_print_no_shops_nearby'.tr;
+    }
+    return 'msg_print_no_shops_nearby_filters'.tr;
+  }
+
+  String get _specsBannerText {
+    final raw = widget.request?['spec'];
+    if (raw is Map) {
+      final spec = PrintSpec.fromJson(raw.cast<String, dynamic>());
+      final size = 'lbl_print_size_${spec.sizeId}'.tr;
+      final ink = spec.color == 'bw'
+          ? 'lbl_print_ink_bw'.tr
+          : 'lbl_print_ink_color'.tr;
+      final sides = spec.sides == 2
+          ? 'lbl_print_sides_double'.tr
+          : 'lbl_print_sides_single'.tr;
+      final paper = 'lbl_print_paper_${spec.paper}'.tr;
+      final fulfillment = widget.request?['fulfillment']?.toString() == 'delivery'
+          ? 'lbl_print_deliver_to_me'.tr
+          : 'lbl_print_pick_up'.tr;
+      final line =
+          '$size · ${spec.quantity} · $paper · $sides · $ink · $fulfillment';
+      return '${'msg_print_shops_with_specs'.tr}\n$line';
+    }
+    return 'msg_print_shops_with_specs'.tr;
   }
 
   void _openShop(PrintShopSummary shop) {
@@ -130,6 +165,30 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
       ],
       body: Column(
         children: [
+          if (widget.request != null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(16.h, 8.v, 16.h, 0),
+              child: Container(
+                width: double.infinity,
+                padding: EdgeInsets.all(12.h),
+                decoration: BoxDecoration(
+                  color: AppDs.surfaceRaised,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppDs.printGold.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Text(
+                  _specsBannerText,
+                  style: TextStyle(
+                    color: AppDs.printGold,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13.fSize,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ),
           Padding(
             padding: EdgeInsets.fromLTRB(16.h, 8.v, 16.h, 0),
             child: Row(
@@ -286,10 +345,20 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
       return Center(
         child: Padding(
           padding: EdgeInsets.all(24.h),
-          child: Text(
-            'msg_print_no_shops_nearby'.tr,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white70, height: 1.4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _emptyNearbyMessage,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, height: 1.4),
+              ),
+              SizedBox(height: 12.v),
+              TextButton(
+                onPressed: _bootstrap,
+                child: Text('lbl_retry'.tr),
+              ),
+            ],
           ),
         ),
       );

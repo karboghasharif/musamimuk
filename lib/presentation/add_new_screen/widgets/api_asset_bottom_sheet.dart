@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
@@ -152,10 +153,11 @@ class _ApiAssetBottomSheetState extends State<ApiAssetBottomSheet> {
       }
     }
 
+    // Keep page size modest — full-res PNG grids OOM low-RAM devices (SHEET-02).
     final result = await _assetRepo.listAssets(
       type: type,
       search: search.isEmpty ? null : search,
-      perPage: 50,
+      perPage: type == 'png' ? 24 : 40,
     );
     if (!mounted) return;
 
@@ -620,10 +622,41 @@ class _ApiAssetBottomSheetState extends State<ApiAssetBottomSheet> {
   }
 
   Widget _buildAssetImage(MediaItem asset, {required BoxFit fit}) {
-    return Image(
-      image: musamiAuthenticatedNetworkImage(asset.fileUrl),
+    final url = asset.fileUrl.trim();
+    if (url.isEmpty) {
+      return Icon(
+        Icons.broken_image_outlined,
+        color: AppDs.textOnDarkDisabled,
+        size: 28.adaptSize,
+      );
+    }
+    // Decode thumbnails near tile size so PNG sheets do not inflate full
+    // bitmaps into memory on 4GB phones (SHEET-02).
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cachePx = (120 * dpr).round().clamp(96, 360);
+    return CachedNetworkImage(
+      imageUrl: url,
+      httpHeaders: musamiAuthenticatedHeadersForUrl(url),
+      cacheManager: MusamiImageCache.instance,
+      memCacheWidth: cachePx,
+      memCacheHeight: cachePx,
       fit: fit,
-      errorBuilder: (_, _, _) => Icon(
+      fadeInDuration: Duration.zero,
+      fadeOutDuration: Duration.zero,
+      placeholder: (_, _) => ColoredBox(
+        color: AppDs.surfaceElevated,
+        child: Center(
+          child: SizedBox(
+            width: 18.adaptSize,
+            height: 18.adaptSize,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: theme.colorScheme.primary,
+            ),
+          ),
+        ),
+      ),
+      errorWidget: (_, _, _) => Icon(
         Icons.broken_image_outlined,
         color: AppDs.textOnDarkDisabled,
         size: 28.adaptSize,

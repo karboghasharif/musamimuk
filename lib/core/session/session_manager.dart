@@ -195,6 +195,10 @@ class SessionManager {
   }
 
   /// Called globally on 401 (and auth-related 403) responses.
+  ///
+  /// Prefer [confirmSessionExpired] from the Dio interceptor so a single
+  /// route that returns 401 while the token is still valid (AUTH-01) does
+  /// not wipe the whole session.
   Future<void> handleSessionExpired({
     String? message,
     bool showMessage = true,

@@ -188,6 +188,23 @@ Map<String, dynamic>? apiExtractPayloadMap(dynamic data) {
   return null;
 }
 
+/// User object from auth/session envelopes.
+///
+/// Handles both nested `{ data: { user: {...} } }` (login/session) and flat
+/// `{ data: { id, name, ... } }` (profile) shapes.
+Map<String, dynamic>? apiExtractUserMap(dynamic data) {
+  final payload = apiExtractPayloadMap(data);
+  if (payload == null) return null;
+  final nested = payload['user'];
+  if (nested is Map) return nested.cast<String, dynamic>();
+  if (payload.containsKey('id') ||
+      payload.containsKey('email') ||
+      payload.containsKey('name')) {
+    return payload;
+  }
+  return null;
+}
+
 /// Optional `meta` object from the unified API envelope.
 Map<String, dynamic>? apiExtractMetaMap(dynamic data) {
   if (data is! Map) return null;
