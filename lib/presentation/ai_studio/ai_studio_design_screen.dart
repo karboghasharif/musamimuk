@@ -6,6 +6,7 @@ import '../../core/config/editor_ai_config.dart';
 import '../../core/utils/app_toast.dart';
 import '../select_size_screen/data/size_presets.dart';
 import '../select_size_screen/models/size_preset.dart';
+import 'ai_content_report_sheet.dart';
 import 'ai_studio_shared.dart';
 
 /// Collect a ChatGPT design prompt + canvas size, then open the editor AI bar.
@@ -172,6 +173,15 @@ class _AiStudioDesignScreenState extends State<AiStudioDesignScreen> {
             AppPrimaryButton(
               label: 'lbl_ai_create_design'.tr,
               onPressed: _openEditor,
+            ),
+            SizedBox(height: AppDs.space3.v),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AiContentReportButton(
+                feature: 'ai_designs',
+                provider: 'openai',
+                prompt: _promptCtrl.text.trim(),
+              ),
             ),
           ],
         ),

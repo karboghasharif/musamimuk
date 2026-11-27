@@ -9,6 +9,7 @@ import '../../core/config/editor_ai_config.dart';
 import '../../core/utils/app_toast.dart';
 import '../../data/models/editor_ai_api_models.dart';
 import '../../data/services/editor_ai/editor_ai_api_service.dart';
+import 'ai_content_report_sheet.dart';
 import 'ai_studio_image_screen.dart';
 import 'ai_studio_shared.dart';
 
@@ -217,6 +218,16 @@ class _AiStudioVisionScreenState extends State<AiStudioVisionScreen> {
                     fontSize: 14.fSize,
                     height: 1.4,
                   ),
+                ),
+              ),
+              SizedBox(height: AppDs.space2.v),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AiContentReportButton(
+                  feature: 'ai_vision',
+                  provider: _providerKind.name,
+                  prompt: _promptCtrl.text.trim(),
+                  outputExcerpt: _answer,
                 ),
               ),
             ],

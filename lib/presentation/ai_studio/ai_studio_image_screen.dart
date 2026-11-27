@@ -11,6 +11,7 @@ import '../../data/models/editor_ai_api_models.dart';
 import '../../data/models/wallet_models.dart';
 import '../../data/services/editor_ai/editor_ai_api_service.dart';
 import '../wallet/bloc/wallet_bloc.dart';
+import 'ai_content_report_sheet.dart';
 import 'ai_studio_shared.dart';
 
 /// ChatGPT image generation — prompt in, preview out, open in editor.
@@ -163,6 +164,16 @@ class _AiStudioImageScreenState extends State<AiStudioImageScreen> {
               AiStudioChrome.previewStage(
                 height: _size == '1536x1024' ? 180 : 240,
                 child: Image.memory(_imageBytes!, fit: BoxFit.contain),
+              ),
+              SizedBox(height: AppDs.space2.v),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AiContentReportButton(
+                  feature: 'ai_images',
+                  provider: 'openai',
+                  assetId: _assetId,
+                  prompt: _promptCtrl.text.trim(),
+                ),
               ),
               SizedBox(height: AppDs.space3.v),
               Row(

@@ -4,6 +4,7 @@ import '../../core/app_export.dart';
 import '../../core/config/editor_ai_config.dart';
 import '../../data/models/editor_ai_api_models.dart';
 import '../../data/services/editor_ai/editor_ai_api_service.dart';
+import 'ai_content_report_sheet.dart';
 import 'ai_studio_image_screen.dart';
 import 'ai_studio_shared.dart';
 
@@ -166,7 +167,17 @@ class _AiStudioChatScreenState extends State<AiStudioChatScreen> {
                     );
                   }
                   final turn = _turns[index];
-                  return _Bubble(turn: turn);
+                  return _Bubble(
+                    turn: turn,
+                    onReport: turn.isUser
+                        ? null
+                        : () => showAiContentReportSheet(
+                              context: context,
+                              feature: 'ai_chat',
+                              provider: _providerKind.name,
+                              outputExcerpt: turn.text,
+                            ),
+                  );
                 },
               ),
             ),
@@ -213,9 +224,13 @@ class _AiStudioChatScreenState extends State<AiStudioChatScreen> {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.turn});
+  const _Bubble({
+    required this.turn,
+    this.onReport,
+  });
 
   final _ChatTurn turn;
+  final VoidCallback? onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -235,13 +250,36 @@ class _Bubble extends StatelessWidget {
           color: bg,
           borderRadius: BorderRadius.circular(AppDs.radiusMd.adaptSize),
         ),
-        child: SelectableText(
-          turn.text,
-          style: TextStyle(
-            color: AppDs.textOnDarkPrimary,
-            fontSize: 14.fSize,
-            height: 1.35,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SelectableText(
+              turn.text,
+              style: TextStyle(
+                color: AppDs.textOnDarkPrimary,
+                fontSize: 14.fSize,
+                height: 1.35,
+              ),
+            ),
+            if (onReport != null) ...[
+              SizedBox(height: AppDs.space1.v),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: onReport,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppDs.textOnDarkSecondary,
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    minimumSize: Size(0, 32.v),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: Icon(Icons.flag_outlined, size: 16.adaptSize),
+                  label: Text('lbl_ai_report_content'.tr),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );

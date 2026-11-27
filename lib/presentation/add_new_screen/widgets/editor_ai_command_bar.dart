@@ -12,6 +12,7 @@ import '../../../data/models/wallet_models.dart';
 import '../../../data/services/editor_ai/editor_ai_message_base.dart';
 import '../../../data/services/editor_ai/editor_ai_prompt_classifier.dart';
 import '../../../data/services/editor_ai/editor_ai_provider_factory.dart';
+import '../../ai_studio/ai_content_report_sheet.dart';
 import '../../ai_studio/ai_studio_shared.dart';
 import '../../wallet/bloc/wallet_bloc.dart';
 import '../../wallet/wallet_cost_guard.dart';
@@ -529,6 +530,25 @@ class _EditorAiCommandBarState extends State<EditorAiCommandBar> {
           tooltip: 'Example commands',
           icon: Icons.lightbulb_outline_rounded,
           onPressed: _pickExample,
+        ),
+        _toolbarIcon(
+          tooltip: 'lbl_ai_report_content'.tr,
+          icon: Icons.flag_outlined,
+          onPressed: () {
+            final mode = _mode.value;
+            final feature = switch (mode) {
+              EditorAiGenerationMode.text => 'ai_editor',
+              EditorAiGenerationMode.designComposition => 'ai_designs',
+              EditorAiGenerationMode.sticker => 'ai_sticker',
+              EditorAiGenerationMode.background => 'ai_background',
+            };
+            showAiContentReportSheet(
+              context: context,
+              feature: feature,
+              provider: _providerKind.name,
+              prompt: _inputCtrl.text.trim(),
+            );
+          },
         ),
         const SizedBox(width: 4),
         Container(

@@ -13,6 +13,7 @@ import '../../data/models/wallet_models.dart';
 import '../../data/services/editor_ai/editor_ai_api_service.dart';
 import '../add_new_screen/widgets/musami_ai_inpaint_sheet.dart';
 import '../wallet/wallet_cost_guard.dart';
+import 'ai_content_report_sheet.dart';
 import 'ai_studio_image_screen.dart';
 import 'ai_studio_shared.dart';
 
@@ -246,6 +247,14 @@ class _AiStudioImageToolsScreenState extends State<AiStudioImageToolsScreen> {
                   AiStudioChrome.previewStage(
                     height: 220,
                     child: Image.memory(_result!, fit: BoxFit.contain),
+                  ),
+                  SizedBox(height: AppDs.space2.v),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: AiContentReportButton(
+                      feature: _isUpscale ? 'ai_upscale' : 'ai_inpaint',
+                      provider: 'openai',
+                    ),
                   ),
                 ],
               ],
