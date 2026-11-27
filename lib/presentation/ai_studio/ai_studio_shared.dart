@@ -27,7 +27,11 @@ class AiStudioChrome {
   static const Color onAccent = AppDs.onAccent;
   static const Color hairline = Color(0x22FFFFFF);
 
-  static PreferredSizeWidget appBar(BuildContext context, String title) {
+  static PreferredSizeWidget appBar(
+    BuildContext context,
+    String title, {
+    List<Widget>? actions,
+  }) {
     return CustomAppBar(
       leading: AppbarLeadingImage(
         imagePath: ImageConstant.imgArrowLeftPrimary,
@@ -35,6 +39,7 @@ class AiStudioChrome {
       ),
       centerTitle: true,
       title: AppbarTitle(text: title),
+      actions: actions,
     );
   }
 

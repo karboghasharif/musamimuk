@@ -163,7 +163,17 @@ class _AiStudioImageToolsScreenState extends State<AiStudioImageToolsScreen> {
 
     return Scaffold(
       backgroundColor: AppDs.surfaceBase,
-      appBar: AiStudioChrome.appBar(context, title),
+      appBar: AiStudioChrome.appBar(
+        context,
+        title,
+        actions: [
+          AiContentReportButton(
+            feature: _isUpscale ? 'ai_upscale' : 'ai_inpaint',
+            provider: 'openai',
+            compact: true,
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Expanded(
@@ -178,6 +188,11 @@ class _AiStudioImageToolsScreenState extends State<AiStudioImageToolsScreen> {
                 AiStudioChrome.toolbar(
                   kind: EditorAiProviderKind.openAi,
                   coinHint: BlocBuilderCoinHint(feature: feature),
+                ),
+                SizedBox(height: AppDs.space3.v),
+                AiContentReportBanner(
+                  feature: _isUpscale ? 'ai_upscale' : 'ai_inpaint',
+                  provider: 'openai',
                 ),
                 SizedBox(height: AppDs.space3.v),
                 Text(

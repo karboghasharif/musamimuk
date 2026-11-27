@@ -3,6 +3,7 @@ import 'package:toastification/toastification.dart';
 
 import '../../../core/app_export.dart';
 import '../../../core/utils/app_toast.dart';
+import '../../ai_studio/ai_content_report_sheet.dart';
 import '../../ai_studio/ai_studio_image_tools_screen.dart';
 import '../../wallet/bloc/wallet_bloc.dart';
 import '../../wallet/wallet_cost_guard.dart';
@@ -184,6 +185,8 @@ class HomeAiStudioSection extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
+          SizedBox(height: AppDs.space3.v),
+          AiContentReportBanner(feature: 'ai_studio'),
           SizedBox(height: AppDs.space4.v),
           GridView.builder(
             shrinkWrap: true,

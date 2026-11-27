@@ -103,6 +103,78 @@ class AiContentReportButton extends StatelessWidget {
   }
 }
 
+/// Always-visible in-app report strip for AI Studio screens (Play reviewers).
+class AiContentReportBanner extends StatelessWidget {
+  const AiContentReportBanner({
+    super.key,
+    required this.feature,
+    this.provider,
+    this.prompt,
+    this.outputExcerpt,
+    this.assetId,
+  });
+
+  final String feature;
+  final String? provider;
+  final String? prompt;
+  final String? outputExcerpt;
+  final String? assetId;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.06),
+      borderRadius: BorderRadius.circular(AppDs.radiusMd),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppDs.radiusMd),
+        onTap: () => showAiContentReportSheet(
+          context: context,
+          feature: feature,
+          provider: provider,
+          prompt: prompt,
+          outputExcerpt: outputExcerpt,
+          assetId: assetId,
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: AppDs.space3.h,
+            vertical: AppDs.space2.v + 2,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.flag_outlined,
+                color: AiStudioChrome.accent,
+                size: 20.adaptSize,
+              ),
+              SizedBox(width: AppDs.space2.h),
+              Expanded(
+                child: Text(
+                  'msg_ai_report_hint'.tr,
+                  style: TextStyle(
+                    color: AppDs.textOnDarkSecondary,
+                    fontSize: 12.fSize,
+                    height: 1.3,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Text(
+                'lbl_ai_report_content'.tr,
+                style: TextStyle(
+                  color: AiStudioChrome.accent,
+                  fontSize: 13.fSize,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AiContentReportSheet extends StatefulWidget {
   const _AiContentReportSheet({
     required this.feature,

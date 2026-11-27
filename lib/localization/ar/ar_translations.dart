@@ -125,6 +125,8 @@ final Map<String, String> arSa = {
   "msg_ai_generating": "جاري التوليد…",
   "lbl_ai_report_content": "إبلاغ",
   "lbl_ai_report_title": "الإبلاغ عن محتوى ذكاء اصطناعي",
+  "msg_ai_report_hint":
+      "هل المحتوى غير آمن؟ اضغط إبلاغ — يبقى داخل التطبيق.",
   "msg_ai_report_subtitle":
       "أبلغ عن محتوى ذكاء اصطناعي مسيء أو غير آمن. يبقى الإبلاغ داخل التطبيق ويساعدنا على تحسين الرقابة.",
   "msg_ai_report_details_hint": "تفاصيل اختيارية (ما المشكلة؟)",

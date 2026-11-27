@@ -74,11 +74,28 @@ class _AiStudioDesignScreenState extends State<AiStudioDesignScreen> {
     return SafeArea(
       child: Scaffold(
         backgroundColor: AppDs.surfaceBase,
-        appBar: AiStudioChrome.appBar(context, 'lbl_ai_generate_designs'.tr),
+        appBar: AiStudioChrome.appBar(
+          context,
+          'lbl_ai_generate_designs'.tr,
+          actions: [
+            AiContentReportButton(
+              feature: 'ai_designs',
+              provider: 'openai',
+              prompt: _promptCtrl.text.trim(),
+              compact: true,
+            ),
+          ],
+        ),
         body: ListView(
           padding: EdgeInsets.all(AppDs.space4.h),
           children: [
             AiStudioChrome.toolbar(kind: EditorAiProviderKind.openAi),
+            SizedBox(height: AppDs.space3.v),
+            AiContentReportBanner(
+              feature: 'ai_designs',
+              provider: 'openai',
+              prompt: _promptCtrl.text.trim(),
+            ),
             SizedBox(height: AppDs.space3.v),
             AppText(
               'msg_ai_design_subtitle'.tr,

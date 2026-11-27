@@ -105,7 +105,19 @@ class _AiStudioImageScreenState extends State<AiStudioImageScreen> {
     return SafeArea(
       child: Scaffold(
         backgroundColor: AppDs.surfaceBase,
-        appBar: AiStudioChrome.appBar(context, 'lbl_ai_generate_images'.tr),
+        appBar: AiStudioChrome.appBar(
+          context,
+          'lbl_ai_generate_images'.tr,
+          actions: [
+            AiContentReportButton(
+              feature: 'ai_images',
+              provider: 'openai',
+              prompt: _promptCtrl.text.trim(),
+              assetId: _assetId,
+              compact: true,
+            ),
+          ],
+        ),
         body: ListView(
           padding: EdgeInsets.all(AppDs.space4.h),
           children: [
@@ -114,6 +126,13 @@ class _AiStudioImageScreenState extends State<AiStudioImageScreen> {
               coinHint: BlocBuilderCoinHint(
                 feature: WalletFeatureCost.aiOpenaiImages,
               ),
+            ),
+            SizedBox(height: AppDs.space3.v),
+            AiContentReportBanner(
+              feature: 'ai_images',
+              provider: 'openai',
+              prompt: _promptCtrl.text.trim(),
+              assetId: _assetId,
             ),
             SizedBox(height: AppDs.space3.v),
             AppText(

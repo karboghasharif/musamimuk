@@ -123,7 +123,19 @@ class _AiStudioVisionScreenState extends State<AiStudioVisionScreen> {
     return SafeArea(
       child: Scaffold(
         backgroundColor: AppDs.surfaceBase,
-        appBar: AiStudioChrome.appBar(context, 'lbl_ai_vision'.tr),
+        appBar: AiStudioChrome.appBar(
+          context,
+          'lbl_ai_vision'.tr,
+          actions: [
+            AiContentReportButton(
+              feature: 'ai_vision',
+              provider: _providerKind.name,
+              prompt: _promptCtrl.text.trim(),
+              outputExcerpt: _answer,
+              compact: true,
+            ),
+          ],
+        ),
         body: ListView(
           padding: EdgeInsets.all(AppDs.space4.h),
           children: [
@@ -137,6 +149,13 @@ class _AiStudioVisionScreenState extends State<AiStudioVisionScreen> {
               coinHint: BlocBuilderCoinHint(
                 feature: AiStudioChrome.editorFeatureFor(_providerKind),
               ),
+            ),
+            SizedBox(height: AppDs.space3.v),
+            AiContentReportBanner(
+              feature: 'ai_vision',
+              provider: _providerKind.name,
+              prompt: _promptCtrl.text.trim(),
+              outputExcerpt: _answer,
             ),
             SizedBox(height: AppDs.space3.v),
             AppText(

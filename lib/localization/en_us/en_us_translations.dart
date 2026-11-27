@@ -131,6 +131,8 @@ final Map<String, String> enUs = {
   "msg_ai_generating": "Generating…",
   "lbl_ai_report_content": "Report",
   "lbl_ai_report_title": "Report AI content",
+  "msg_ai_report_hint":
+      "See unsafe AI output? Tap Report — stays in the app.",
   "msg_ai_report_subtitle":
       "Flag offensive or unsafe AI-generated content. Reports stay in the app and help us improve moderation.",
   "msg_ai_report_details_hint": "Optional details (what was wrong)",

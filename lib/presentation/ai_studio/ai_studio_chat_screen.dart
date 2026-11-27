@@ -110,7 +110,17 @@ class _AiStudioChatScreenState extends State<AiStudioChatScreen> {
     return SafeArea(
       child: Scaffold(
         backgroundColor: AppDs.surfaceBase,
-        appBar: AiStudioChrome.appBar(context, 'lbl_ai_chat'.tr),
+        appBar: AiStudioChrome.appBar(
+          context,
+          'lbl_ai_chat'.tr,
+          actions: [
+            AiContentReportButton(
+              feature: 'ai_chat',
+              provider: _providerKind.name,
+              compact: true,
+            ),
+          ],
+        ),
         body: Column(
           children: [
             Padding(
@@ -120,15 +130,25 @@ class _AiStudioChatScreenState extends State<AiStudioChatScreen> {
                 AppDs.space4.h,
                 AppDs.space2.v,
               ),
-              child: AiStudioChrome.toolbar(
-                kind: _providerKind,
-                providerPicker: AiStudioProviderPicker(
-                  value: _providerKind,
-                  onChanged: (kind) => setState(() => _providerKind = kind),
-                ),
-                coinHint: BlocBuilderCoinHint(
-                  feature: AiStudioChrome.editorFeatureFor(_providerKind),
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AiStudioChrome.toolbar(
+                    kind: _providerKind,
+                    providerPicker: AiStudioProviderPicker(
+                      value: _providerKind,
+                      onChanged: (kind) => setState(() => _providerKind = kind),
+                    ),
+                    coinHint: BlocBuilderCoinHint(
+                      feature: AiStudioChrome.editorFeatureFor(_providerKind),
+                    ),
+                  ),
+                  SizedBox(height: AppDs.space2.v),
+                  AiContentReportBanner(
+                    feature: 'ai_chat',
+                    provider: _providerKind.name,
+                  ),
+                ],
               ),
             ),
             if (_turns.isEmpty)
