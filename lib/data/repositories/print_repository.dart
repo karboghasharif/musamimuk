@@ -497,6 +497,7 @@ class PrintRepository {
     required int conversationId,
     String? body,
     int? orderId,
+    int? replyToId,
     String? attachmentPath,
     String? attachmentName,
   }) async {
@@ -506,6 +507,9 @@ class PrintRepository {
         form.fields.add(MapEntry('body', body.trim()));
       }
       if (orderId != null) form.fields.add(MapEntry('order_id', '$orderId'));
+      if (replyToId != null) {
+        form.fields.add(MapEntry('reply_to_id', '$replyToId'));
+      }
       if (attachmentPath != null && attachmentPath.isNotEmpty) {
         form.files.add(
           MapEntry(
@@ -534,6 +538,22 @@ class PrintRepository {
     } on DioException catch (e) {
       return PrintFailure(apiMessageFromDioException(e));
     }
+  }
+
+  Future<PrintResult<PrintOrder>> proposeDesignerOffer({
+    required int orderId,
+    required double amount,
+    String? note,
+  }) {
+    return _sendOrder(
+      () => _dio.post<Map<String, dynamic>>(
+        'print/orders/$orderId/designer-offers',
+        data: {
+          'amount': amount,
+          if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        },
+      ),
+    );
   }
 
   Future<PrintResult<PrintOrder>> createQuote({

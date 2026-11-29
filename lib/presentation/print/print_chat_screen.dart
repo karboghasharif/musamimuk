@@ -67,6 +67,7 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
   bool _busy = false;
   String? _pendingPath;
   String? _pendingName;
+  PrintChatMessage? _replyTo;
   Timer? _poll;
   VoidCallback? _stopLive;
 
@@ -231,6 +232,7 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
         conversationId: conversationId,
         body: body.isEmpty ? null : body,
         orderId: widget.orderId ?? _conversation?.lastOrderId,
+        replyToId: _replyTo?.id,
         attachmentPath: _pendingPath,
         attachmentName: _pendingName,
       );
@@ -245,6 +247,7 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
         _conversation = (result as PrintSuccess<PrintConversation>).data;
         _pendingPath = null;
         _pendingName = null;
+        _replyTo = null;
       });
       _scrollToEnd();
       return;
@@ -275,6 +278,109 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
       _pendingName = null;
     });
     _scrollToEnd();
+  }
+
+  Future<void> _sendOffer() async {
+    final orderId = widget.orderId ?? _conversation?.lastOrderId ?? _order?.id;
+    if (orderId == null || _busy) return;
+    final amountCtrl = TextEditingController(
+      text: _order?.offeredQuote?.shopTotal?.toString() ?? '',
+    );
+    final noteCtrl = TextEditingController();
+    final amount = await showModalBottomSheet<double>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppDs.surfaceRaised,
+      builder: (sheetContext) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            16.h,
+            16.v,
+            16.h,
+            16.v + MediaQuery.viewInsetsOf(sheetContext).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                (_order?.offeredQuote != null
+                        ? 'lbl_print_modify_offer'
+                        : 'lbl_print_custom_offer')
+                    .tr,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 18,
+                ),
+              ),
+              SizedBox(height: 12.v),
+              TextField(
+                controller: amountCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  labelText: 'lbl_print_offer_amount'.tr,
+                  labelStyle: const TextStyle(color: Colors.white70),
+                ),
+              ),
+              SizedBox(height: 8.v),
+              TextField(
+                controller: noteCtrl,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  labelText: 'msg_ai_report_details_hint'.tr,
+                  labelStyle: const TextStyle(color: Colors.white70),
+                ),
+              ),
+              SizedBox(height: 12.v),
+              PrintGoldButton(
+                label: 'lbl_print_custom_offer'.tr,
+                onPressed: () {
+                  final parsed = double.tryParse(amountCtrl.text.trim());
+                  if (parsed == null || parsed <= 0) return;
+                  Navigator.of(sheetContext).pop(parsed);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    final note = noteCtrl.text.trim();
+    amountCtrl.dispose();
+    noteCtrl.dispose();
+    if (amount == null || !mounted) return;
+    setState(() => _busy = true);
+    final result = await _repo.proposeDesignerOffer(
+      orderId: orderId,
+      amount: amount,
+      note: note.isEmpty ? null : note,
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (result is PrintFailure<PrintOrder>) {
+      showAppToast(result.message, type: ToastificationType.error);
+      return;
+    }
+    setState(() => _order = (result as PrintSuccess<PrintOrder>).data);
+    await _reload();
+  }
+
+  Future<void> _quoteDesignerOffer(PrintChatMessage message) async {
+    final orderId = message.orderId ?? widget.orderId ?? _order?.id;
+    final amount = message.offerAmount;
+    if (orderId == null || amount == null || _busy) return;
+    setState(() => _busy = true);
+    final result = await _repo.createQuote(orderId: orderId, shopTotal: amount);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (result is PrintFailure<PrintOrder>) {
+      showAppToast(result.message, type: ToastificationType.error);
+      return;
+    }
+    showAppToast('Quote offered', type: ToastificationType.success);
+    await _reload();
   }
 
   Future<void> _openAttachment(PrintChatAttachment attachment) async {
@@ -309,10 +415,13 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
                 (widget.viewer == 'shop'
                     ? (_order?.customerName ?? 'lbl_print_designer_chat'.tr)
                     : (_order?.shop?.name ?? 'lbl_print_chat'.tr))));
+    final canOffer = widget.viewer == 'customer' &&
+        widget.thread == 'customer_shop' &&
+        _order?.status == 'quote' &&
+        _order?.shopId != null;
     final quoteReady = widget.viewer == 'customer' &&
         widget.thread == 'customer_shop' &&
-        (_order?.offeredQuote != null ||
-            (_conversation?.lastOrderId != null && _order?.offeredQuote != null));
+        _order?.offeredQuote != null;
     final orderId = widget.orderId ?? _conversation?.lastOrderId ?? _order?.id;
 
     return PrintScaffold(
@@ -392,10 +501,13 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
                         );
                       }
                       final mine = _isMine(msg);
+                      final reply = msg.replyTo;
                       return Align(
                         alignment:
                             mine ? Alignment.centerRight : Alignment.centerLeft,
-                        child: ConstrainedBox(
+                        child: GestureDetector(
+                          onLongPress: () => setState(() => _replyTo = msg),
+                          child: ConstrainedBox(
                           constraints: BoxConstraints(
                             maxWidth: MediaQuery.sizeOf(context).width * 0.78,
                           ),
@@ -418,6 +530,19 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                if (reply != null)
+                                  Padding(
+                                    padding: EdgeInsets.only(bottom: 6.v),
+                                    child: Text(
+                                      reply['body']?.toString() ?? '',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: mine ? Colors.black54 : Colors.white54,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
                                 Text(
                                   _sender(msg),
                                   style: TextStyle(
@@ -435,6 +560,17 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
                                     style: TextStyle(
                                       color: mine ? Colors.black : Colors.white,
                                     ),
+                                  ),
+                                ],
+                                if (msg.isDesignerOffer &&
+                                    widget.viewer == 'shop' &&
+                                    msg.offerAmount != null) ...[
+                                  SizedBox(height: 8.v),
+                                  TextButton(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _quoteDesignerOffer(msg),
+                                    child: Text('lbl_print_use_offer'.tr),
                                   ),
                                 ],
                                 if (msg.attachment != null) ...[
@@ -489,10 +625,49 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
                             ),
                           ),
                         ),
+                        ),
                       );
                     },
                   ),
                 ),
+                if (canOffer && orderId != null)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(16.h, 0, 16.h, 8.v),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _busy ? null : _sendOffer,
+                        icon: const Icon(Icons.sell_outlined, color: AppDs.printGold),
+                        label: Text(
+                          (_order?.offeredQuote != null
+                                  ? 'lbl_print_modify_offer'
+                                  : 'lbl_print_custom_offer')
+                              .tr,
+                          style: const TextStyle(color: AppDs.printGold),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_replyTo != null)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(16.h, 0, 8.h, 4.v),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${'msg_print_replying_to'.tr}: ${_replyTo!.body}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white70, fontSize: 12),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => setState(() => _replyTo = null),
+                          icon: const Icon(Icons.close, color: Colors.white54, size: 18),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (_pendingName != null)
                   Padding(
                     padding: EdgeInsets.fromLTRB(16.h, 0, 16.h, 8.v),

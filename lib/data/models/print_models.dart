@@ -386,6 +386,16 @@ class PrintChatMessage {
       (meta?['type']?.toString() == 'order_change_request') ||
       changeRequestId != null;
 
+  bool get isDesignerOffer => meta?['type']?.toString() == 'designer_offer';
+
+  double? get offerAmount => PrintShopSummary._asDouble(meta?['amount']);
+
+  Map<String, dynamic>? get replyTo {
+    final raw = meta?['reply_to'];
+    if (raw is Map) return raw.cast<String, dynamic>();
+    return null;
+  }
+
   String? get changeRequestStatus =>
       meta?['status']?.toString() ??
       (isChangeRequestCard ? null : null);
@@ -631,6 +641,14 @@ class PrintOrder {
   final int? riderConversationId;
   final bool hasPendingChangeRequest;
   final PrintChangeRequest? activeChangeRequest;
+
+  String? get designDownloadUrl {
+    final printUrl = printFileUrl?.trim();
+    if (printUrl != null && printUrl.isNotEmpty) return printUrl;
+    final designUrl = designFile?.trim();
+    if (designUrl != null && designUrl.isNotEmpty) return designUrl;
+    return null;
+  }
 
   bool get canRequestChange {
     const allowed = {

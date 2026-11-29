@@ -38,6 +38,7 @@ class _PrintRiderHomeScreenState extends State<PrintRiderHomeScreen> {
   Timer? _locationPing;
   VoidCallback? _stopLive;
   VoidCallback? _releaseSession;
+  bool _reviewPrompted = false;
 
   @override
   void initState() {
@@ -155,6 +156,27 @@ class _PrintRiderHomeScreenState extends State<PrintRiderHomeScreen> {
       _loading = false;
     });
     _syncLocationPing(rider.online);
+    await _promptReviews(jobs);
+  }
+
+  Future<void> _promptReviews(List<PrintDeliveryInfo> jobs) async {
+    if (_reviewPrompted || !mounted) return;
+    PrintDeliveryInfo? delivered;
+    for (final job in jobs) {
+      if (job.status == 'delivered' && (job.orderId ?? 0) > 0) {
+        delivered = job;
+        break;
+      }
+    }
+    if (delivered?.orderId == null) return;
+    final order = await _repo.order(delivered!.orderId!);
+    if (!mounted || order is! PrintSuccess<PrintOrder>) return;
+    if (!order.data.pendingReviews.any((review) => !review.submitted)) return;
+    _reviewPrompted = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      promptPendingPrintReviews(context: context, order: order.data);
+    });
   }
 
   Future<void> _toggleOnline(bool online) async {

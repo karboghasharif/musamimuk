@@ -442,6 +442,7 @@ class _PrintShopHomeScreenState extends State<PrintShopHomeScreen> {
   VoidCallback? _stopLive;
   VoidCallback? _releaseSession;
   Set<int>? _knownOrderIds;
+  bool _reviewPrompted = false;
   PrintOrder? _banner;
 
   @override
@@ -495,6 +496,26 @@ class _PrintShopHomeScreenState extends State<PrintShopHomeScreen> {
       _knownOrderIds = rows.map((order) => order.id).toSet();
       _loading = false;
     });
+    _promptReviews(rows);
+  }
+
+  void _promptReviews(List<PrintOrder> rows) {
+    if (_reviewPrompted || !mounted) return;
+    PrintOrder? pending;
+    for (final order in rows) {
+      if (order.status == 'completed' &&
+          order.pendingReviews.any((review) => !review.submitted)) {
+        pending = order;
+        break;
+      }
+    }
+    if (pending == null) return;
+    _reviewPrompted = true;
+    final order = pending;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      promptPendingPrintReviews(context: context, order: order);
+    });
   }
 
   Future<void> _refreshOrders() async {
@@ -540,6 +561,7 @@ class _PrintShopHomeScreenState extends State<PrintShopHomeScreen> {
         autoCloseDuration: const Duration(seconds: 4),
       );
     }
+    _promptReviews(rows);
   }
 
   int get _quoteCount =>
@@ -1356,6 +1378,17 @@ class _PrintShopOrderPanelState extends State<PrintShopOrderPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if ((order.designDownloadUrl ?? '').isNotEmpty) ...[
+            PrintGoldButton(
+              label: 'lbl_print_download_design'.tr,
+              onPressed: () async {
+                final uri = Uri.tryParse(order.designDownloadUrl!);
+                if (uri == null) return;
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              },
+            ),
+            SizedBox(height: AppDs.space3.v),
+          ],
           if (order.spec != null) ...[
             PrintSpecPills(spec: order.spec!),
             SizedBox(height: AppDs.space3.v),
