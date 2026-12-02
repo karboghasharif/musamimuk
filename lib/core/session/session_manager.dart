@@ -8,6 +8,7 @@ import '../utils/app_toast.dart';
 import '../utils/navigator_service.dart';
 import '../utils/pref_utils.dart';
 import '../../data/models/wallet_models.dart';
+import '../../data/services/push/print_shop_ring.dart';
 import '../../localization/app_localization.dart';
 import '../../presentation/print/print_mode_switch.dart';
 import '../../routes/app_routes.dart';
@@ -188,6 +189,7 @@ class SessionManager {
   /// Voluntary logout (drawer / profile). No "session expired" toast.
   Future<void> logout({bool callApi = false}) async {
     _pendingNavigation = null;
+    await PrintShopRingPlayer.instance.stopAll();
     await PrefUtils().clearAuth();
     await ApiResponseCache.instance.clearUserScoped();
     authClearedHandler?.call();
@@ -209,6 +211,7 @@ class SessionManager {
     _handlingExpiry = true;
     try {
       rememberCurrentRouteAsPending();
+      await PrintShopRingPlayer.instance.stopAll();
       await PrefUtils().clearAuth();
       await ApiResponseCache.instance.clearUserScoped();
       authClearedHandler?.call();

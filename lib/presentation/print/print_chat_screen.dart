@@ -1,16 +1,21 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:toastification/toastification.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_export.dart';
 import '../../core/network/api_utils.dart';
+import '../../core/network/authenticated_image.dart';
 import '../../core/utils/app_toast.dart';
 import '../../data/models/print_models.dart';
 import '../../data/repositories/print_repository.dart';
 import 'print_live.dart';
+import 'print_order_actions.dart';
 import 'print_ui.dart';
 
 /// Profile-scoped print chat (designer↔shop or shop↔rider) with optional files.
@@ -67,6 +72,7 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
   bool _busy = false;
   String? _pendingPath;
   String? _pendingName;
+  Uint8List? _pendingPreview;
   PrintChatMessage? _replyTo;
   Timer? _poll;
   VoidCallback? _stopLive;
@@ -123,12 +129,15 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
       _loading = false;
     });
     _scrollToEnd();
-    if (_conversation?.lastOrderId != null) {
-      final order = await _repo.order(_conversation!.lastOrderId!);
-      if (mounted && order is PrintSuccess<PrintOrder>) {
-        setState(() => _order = order.data);
-      }
-    }
+    await _loadLinkedOrder();
+  }
+
+  Future<void> _loadLinkedOrder() async {
+    final orderId = widget.orderId ?? _conversation?.lastOrderId;
+    if (orderId == null) return;
+    final order = await _repo.order(orderId);
+    if (!mounted || order is! PrintSuccess<PrintOrder>) return;
+    setState(() => _order = order.data);
   }
 
   Future<void> _reload({bool scroll = true}) async {
@@ -157,6 +166,7 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
       if (scroll || result.data.messages.length != prev) {
         _scrollToEnd();
       }
+      await _loadLinkedOrder();
     } else {
       setState(() => _loading = false);
     }
@@ -218,7 +228,74 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
     setState(() {
       _pendingPath = file.path;
       _pendingName = file.name;
+      _pendingPreview = null;
     });
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    try {
+      final file = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 85,
+        maxWidth: 2048,
+      );
+      if (file == null) return;
+      final length = await file.length();
+      if (length > 5 * 1024 * 1024) {
+        showAppToast(
+          'msg_print_chat_file_too_large'.tr,
+          type: ToastificationType.error,
+        );
+        return;
+      }
+      final preview = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _pendingPath = file.path;
+        _pendingName = file.name;
+        _pendingPreview = preview;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      showAppToast(
+        'msg_print_chat_photo_failed'.tr,
+        type: ToastificationType.error,
+      );
+    }
+  }
+
+  DateTime? _sentAt(PrintChatMessage message) {
+    final raw = message.createdAt?.trim() ?? '';
+    if (raw.isEmpty) return null;
+    return DateTime.tryParse(raw)?.toLocal();
+  }
+
+  bool _startsNewDay(int index) {
+    final current = _sentAt(_messages[index]);
+    if (current == null) return false;
+    if (index == 0) return true;
+    final previous = _sentAt(_messages[index - 1]);
+    if (previous == null) return true;
+    return current.year != previous.year ||
+        current.month != previous.month ||
+        current.day != previous.day;
+  }
+
+  String _dayLabel(DateTime sent) {
+    final now = DateTime.now();
+    final day = DateTime(sent.year, sent.month, sent.day);
+    final today = DateTime(now.year, now.month, now.day);
+    if (day == today) return 'lbl_print_chat_today'.tr;
+    if (day == today.subtract(const Duration(days: 1))) {
+      return 'lbl_print_chat_yesterday'.tr;
+    }
+    return DateFormat('d MMM yyyy').format(sent);
+  }
+
+  String _timeLabel(PrintChatMessage message) {
+    final sent = _sentAt(message);
+    if (sent == null) return '';
+    return DateFormat('h:mm a').format(sent);
   }
 
   Future<void> _send() async {
@@ -247,6 +324,7 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
         _conversation = (result as PrintSuccess<PrintConversation>).data;
         _pendingPath = null;
         _pendingName = null;
+        _pendingPreview = null;
         _replyTo = null;
       });
       _scrollToEnd();
@@ -276,18 +354,27 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
       _order = (legacy as PrintSuccess<PrintOrder>).data;
       _pendingPath = null;
       _pendingName = null;
+      _pendingPreview = null;
     });
     _scrollToEnd();
   }
 
-  Future<void> _sendOffer() async {
+  Future<void> _editCustomOffer() async {
     final orderId = widget.orderId ?? _conversation?.lastOrderId ?? _order?.id;
+    final current = _order?.activeCustomOffer;
     if (orderId == null || _busy) return;
     final amountCtrl = TextEditingController(
-      text: _order?.offeredQuote?.shopTotal?.toString() ?? '',
+      text: current == null ? '' : current.amount.toString(),
     );
-    final noteCtrl = TextEditingController();
-    final amount = await showModalBottomSheet<double>(
+    final etaCtrl = TextEditingController(
+      text: current == null ? '24' : '${current.etaHours}',
+    );
+    final noteCtrl = TextEditingController(text: current?.note ?? '');
+    final expiryCtrl = TextEditingController();
+    final revisionsCtrl = TextEditingController(
+      text: current?.revisionsCount?.toString() ?? '',
+    );
+    final submitted = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppDs.surfaceRaised,
@@ -304,9 +391,9 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                (_order?.offeredQuote != null
+                (current?.isOpen == true
                         ? 'lbl_print_modify_offer'
-                        : 'lbl_print_custom_offer')
+                        : 'lbl_print_create_offer')
                     .tr,
                 style: const TextStyle(
                   color: Colors.white,
@@ -326,20 +413,57 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
               ),
               SizedBox(height: 8.v),
               TextField(
+                controller: etaCtrl,
+                keyboardType: TextInputType.number,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  labelText: 'lbl_print_offer_eta'.tr,
+                  labelStyle: const TextStyle(color: Colors.white70),
+                ),
+              ),
+              SizedBox(height: 8.v),
+              TextField(
                 controller: noteCtrl,
                 style: const TextStyle(color: Colors.white),
                 decoration: InputDecoration(
-                  labelText: 'msg_ai_report_details_hint'.tr,
+                  labelText: 'lbl_print_offer_note'.tr,
+                  labelStyle: const TextStyle(color: Colors.white70),
+                ),
+              ),
+              SizedBox(height: 8.v),
+              TextField(
+                controller: expiryCtrl,
+                keyboardType: TextInputType.number,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  labelText: 'lbl_print_offer_expiry_hours'.tr,
+                  labelStyle: const TextStyle(color: Colors.white70),
+                ),
+              ),
+              SizedBox(height: 8.v),
+              TextField(
+                controller: revisionsCtrl,
+                keyboardType: TextInputType.number,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  labelText: 'lbl_print_offer_revisions'.tr,
                   labelStyle: const TextStyle(color: Colors.white70),
                 ),
               ),
               SizedBox(height: 12.v),
               PrintGoldButton(
-                label: 'lbl_print_custom_offer'.tr,
+                label: (current?.isOpen == true
+                        ? 'lbl_print_modify_offer'
+                        : 'lbl_print_create_offer')
+                    .tr,
                 onPressed: () {
-                  final parsed = double.tryParse(amountCtrl.text.trim());
-                  if (parsed == null || parsed <= 0) return;
-                  Navigator.of(sheetContext).pop(parsed);
+                  final amount = double.tryParse(amountCtrl.text.trim());
+                  final eta = int.tryParse(etaCtrl.text.trim());
+                  if (amount == null || amount <= 0 || eta == null || eta < 1) {
+                    return;
+                  }
+                  if (noteCtrl.text.trim().length < 3) return;
+                  Navigator.of(sheetContext).pop(true);
                 },
               ),
             ],
@@ -347,16 +471,115 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
         );
       },
     );
+    final amount = double.tryParse(amountCtrl.text.trim());
+    final eta = int.tryParse(etaCtrl.text.trim());
     final note = noteCtrl.text.trim();
+    final expiry = int.tryParse(expiryCtrl.text.trim());
+    final revisions = int.tryParse(revisionsCtrl.text.trim());
     amountCtrl.dispose();
+    etaCtrl.dispose();
     noteCtrl.dispose();
-    if (amount == null || !mounted) return;
+    expiryCtrl.dispose();
+    revisionsCtrl.dispose();
+    if (submitted != true || amount == null || eta == null || !mounted) return;
     setState(() => _busy = true);
-    final result = await _repo.proposeDesignerOffer(
-      orderId: orderId,
-      amount: amount,
-      note: note.isEmpty ? null : note,
+    final open = current?.isOpen == true ? current : null;
+    final result = open == null
+        ? await _repo.createCustomOffer(
+            orderId: orderId,
+            amount: amount,
+            etaHours: eta,
+            note: note,
+            expiresInHours: expiry,
+            revisionsCount: revisions,
+          )
+        : await _repo.updateCustomOffer(
+            orderId: orderId,
+            offerId: open.id,
+            amount: amount,
+            etaHours: eta,
+            note: note,
+            expiresInHours: expiry,
+            revisionsCount: revisions,
+          );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (result is PrintFailure<PrintOrder>) {
+      showAppToast(result.message, type: ToastificationType.error);
+      return;
+    }
+    setState(() => _order = (result as PrintSuccess<PrintOrder>).data);
+    await _reload();
+  }
+
+  Future<void> _askOfferChanges(int orderId, int offerId) async {
+    if (orderId <= 0 || offerId <= 0 || _busy) return;
+    final noteCtrl = TextEditingController();
+    final note = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppDs.surfaceRaised,
+      builder: (sheetContext) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            16.h,
+            16.v,
+            16.h,
+            16.v + MediaQuery.viewInsetsOf(sheetContext).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'lbl_print_ask_changes'.tr,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 18,
+                ),
+              ),
+              SizedBox(height: 12.v),
+              TextField(
+                controller: noteCtrl,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  labelText: 'lbl_print_offer_note'.tr,
+                  labelStyle: const TextStyle(color: Colors.white70),
+                ),
+              ),
+              SizedBox(height: 12.v),
+              PrintGoldButton(
+                label: 'lbl_print_ask_changes'.tr,
+                onPressed: () {
+                  final text = noteCtrl.text.trim();
+                  if (text.length < 3) return;
+                  Navigator.of(sheetContext).pop(text);
+                },
+              ),
+            ],
+          ),
+        );
+      },
     );
+    final saved = note ?? noteCtrl.text.trim();
+    noteCtrl.dispose();
+    if (note == null || !mounted) return;
+    await _actOnCustomOffer(
+      () => _repo.askCustomOfferChanges(
+        orderId: orderId,
+        offerId: offerId,
+        note: saved,
+      ),
+    );
+  }
+
+  Future<void> _actOnCustomOffer(
+    Future<PrintResult<PrintOrder>> Function() action,
+  ) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final result = await action();
     if (!mounted) return;
     setState(() => _busy = false);
     if (result is PrintFailure<PrintOrder>) {
@@ -415,10 +638,10 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
                 (widget.viewer == 'shop'
                     ? (_order?.customerName ?? 'lbl_print_designer_chat'.tr)
                     : (_order?.shop?.name ?? 'lbl_print_chat'.tr))));
-    final canOffer = widget.viewer == 'customer' &&
+    final openOffer = _order?.activeCustomOffer;
+    final shopCanOffer = widget.viewer == 'shop' &&
         widget.thread == 'customer_shop' &&
-        _order?.status == 'quote' &&
-        _order?.shopId != null;
+        _order?.status == 'quote';
     final quoteReady = widget.viewer == 'customer' &&
         widget.thread == 'customer_shop' &&
         _order?.offeredQuote != null;
@@ -488,21 +711,127 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
                     itemCount: _messages.length,
                     itemBuilder: (context, index) {
                       final msg = _messages[index];
+                      if (msg.isCustomOffer) {
+                        final sent = _sentAt(msg);
+                        final offer = PrintCustomOffer.fromJson(msg.meta ?? const {});
+                        return Column(
+                          children: [
+                            if (sent != null && _startsNewDay(index))
+                              Padding(
+                                padding: EdgeInsets.only(bottom: 8.v),
+                                child: Text(
+                                  _dayLabel(sent),
+                                  style: const TextStyle(
+                                    color: Colors.white54,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            _CustomOfferCard(
+                              offer: offer,
+                              mine: _isMine(msg),
+                              viewer: widget.viewer,
+                              busy: _busy,
+                              canPay: widget.viewer == 'customer' &&
+                                  _order?.status == 'awaiting_payment' &&
+                                  offer.status == 'accepted',
+                              onAccept: () => _actOnCustomOffer(
+                                () => _repo.acceptCustomOffer(
+                                  orderId: orderId ?? msg.orderId ?? 0,
+                                  offerId: offer.id,
+                                ),
+                              ),
+                              onDecline: () => _actOnCustomOffer(
+                                () => _repo.declineCustomOffer(
+                                  orderId: orderId ?? msg.orderId ?? 0,
+                                  offerId: offer.id,
+                                ),
+                              ),
+                              onAskChanges: () => _askOfferChanges(
+                                orderId ?? msg.orderId ?? 0,
+                                offer.id,
+                              ),
+                              onWithdraw: () => _actOnCustomOffer(
+                                () => _repo.withdrawCustomOffer(
+                                  orderId: orderId ?? msg.orderId ?? 0,
+                                  offerId: offer.id,
+                                ),
+                              ),
+                              onPay: _order == null
+                                  ? null
+                                  : () async {
+                                      final paid = await PrintOrderActions.pay(
+                                        context: context,
+                                        repo: _repo,
+                                        order: _order!,
+                                      );
+                                      if (!mounted || paid == null) return;
+                                      setState(() => _order = paid);
+                                      await _reload();
+                                    },
+                            ),
+                          ],
+                        );
+                      }
                       if (msg.isChangeRequestCard) {
-                        return _ChangeRequestChatCard(
-                          message: msg,
-                          viewer: widget.viewer,
-                          busy: _busy,
-                          orderId: orderId ??
-                              msg.orderId ??
-                              _order?.id ??
-                              _conversation?.lastOrderId,
-                          onDecided: () => _reload(scroll: false),
+                        final sent = _sentAt(msg);
+                        return Column(
+                          children: [
+                            if (sent != null && _startsNewDay(index))
+                              Padding(
+                                padding: EdgeInsets.only(bottom: 8.v),
+                                child: Text(
+                                  _dayLabel(sent),
+                                  style: const TextStyle(
+                                    color: Colors.white54,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            _ChangeRequestChatCard(
+                              message: msg,
+                              viewer: widget.viewer,
+                              busy: _busy,
+                              orderId: orderId ??
+                                  msg.orderId ??
+                                  _order?.id ??
+                                  _conversation?.lastOrderId,
+                              onDecided: () => _reload(scroll: false),
+                            ),
+                            if (_timeLabel(msg).isNotEmpty)
+                              Padding(
+                                padding: EdgeInsets.only(bottom: 8.v),
+                                child: Text(
+                                  _timeLabel(msg),
+                                  style: const TextStyle(
+                                    color: Colors.white54,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ),
+                          ],
                         );
                       }
                       final mine = _isMine(msg);
                       final reply = msg.replyTo;
-                      return Align(
+                      final sent = _sentAt(msg);
+                      return Column(
+                        children: [
+                          if (sent != null && _startsNewDay(index))
+                            Padding(
+                              padding: EdgeInsets.only(bottom: 8.v),
+                              child: Text(
+                                _dayLabel(sent),
+                                style: const TextStyle(
+                                  color: Colors.white54,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          Align(
                         alignment:
                             mine ? Alignment.centerRight : Alignment.centerLeft,
                         child: GestureDetector(
@@ -553,7 +882,10 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                if (msg.body.trim().isNotEmpty) ...[
+                                if (msg.body.trim().isNotEmpty &&
+                                    !(msg.attachment?.isImage == true &&
+                                        msg.body.trim() ==
+                                            (msg.attachment?.name ?? '').trim())) ...[
                                   SizedBox(height: 2.v),
                                   Text(
                                     msg.body,
@@ -573,50 +905,23 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
                                     child: Text('lbl_print_use_offer'.tr),
                                   ),
                                 ],
-                                if (msg.attachment != null) ...[
-                                  SizedBox(height: 8.v),
-                                  InkWell(
-                                    onTap: () => _openAttachment(msg.attachment!),
-                                    child: Container(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: 10.h,
-                                        vertical: 8.v,
-                                      ),
-                                      decoration: BoxDecoration(
+                                if (msg.attachment != null)
+                                  _ChatAttachment(
+                                    attachment: msg.attachment!,
+                                    mine: mine,
+                                    onOpen: () => _openAttachment(msg.attachment!),
+                                  ),
+                                if (_timeLabel(msg).isNotEmpty) ...[
+                                  SizedBox(height: 4.v),
+                                  Align(
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    child: Text(
+                                      _timeLabel(msg),
+                                      style: TextStyle(
                                         color: mine
-                                            ? Colors.black.withValues(alpha: 0.08)
-                                            : Colors.white.withValues(alpha: 0.06),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            msg.attachment!.isImage
-                                                ? Icons.image_outlined
-                                                : Icons.attach_file,
-                                            size: 18,
-                                            color: mine
-                                                ? Colors.black87
-                                                : AppDs.printGold,
-                                          ),
-                                          SizedBox(width: 6.h),
-                                          Flexible(
-                                            child: Text(
-                                              msg.attachment!.name ??
-                                                  'lbl_print_attachment'.tr,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                color: mine
-                                                    ? Colors.black87
-                                                    : Colors.white,
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: 12,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
+                                            ? Colors.black54
+                                            : Colors.white54,
+                                        fontSize: 10,
                                       ),
                                     ),
                                   ),
@@ -626,26 +931,44 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
                           ),
                         ),
                         ),
+                          ),
+                        ],
                       );
                     },
                   ),
                 ),
-                if (canOffer && orderId != null)
+                if (shopCanOffer && orderId != null)
                   Padding(
                     padding: EdgeInsets.fromLTRB(16.h, 0, 16.h, 8.v),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        onPressed: _busy ? null : _sendOffer,
-                        icon: const Icon(Icons.sell_outlined, color: AppDs.printGold),
-                        label: Text(
-                          (_order?.offeredQuote != null
-                                  ? 'lbl_print_modify_offer'
-                                  : 'lbl_print_custom_offer')
-                              .tr,
-                          style: const TextStyle(color: AppDs.printGold),
+                    child: Row(
+                      children: [
+                        TextButton.icon(
+                          onPressed: _busy ? null : _editCustomOffer,
+                          icon: const Icon(Icons.sell_outlined, color: AppDs.printGold),
+                          label: Text(
+                            (openOffer?.isOpen == true
+                                    ? 'lbl_print_modify_offer'
+                                    : 'lbl_print_create_offer')
+                                .tr,
+                            style: const TextStyle(color: AppDs.printGold),
+                          ),
                         ),
-                      ),
+                        if (openOffer?.isOpen == true)
+                          TextButton(
+                            onPressed: _busy
+                                ? null
+                                : () => _actOnCustomOffer(
+                                      () => _repo.withdrawCustomOffer(
+                                        orderId: orderId,
+                                        offerId: openOffer!.id,
+                                      ),
+                                    ),
+                            child: Text(
+                              'lbl_print_withdraw_offer'.tr,
+                              style: const TextStyle(color: Colors.white70),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 if (_replyTo != null)
@@ -668,6 +991,22 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
                       ],
                     ),
                   ),
+                if (_pendingPreview != null)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(16.h, 0, 16.h, 8.v),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.memory(
+                          _pendingPreview!,
+                          height: 96.v,
+                          width: 96.v,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                  ),
                 if (_pendingName != null)
                   Padding(
                     padding: EdgeInsets.fromLTRB(16.h, 0, 16.h, 8.v),
@@ -687,6 +1026,7 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
                           onPressed: () => setState(() {
                             _pendingPath = null;
                             _pendingName = null;
+                            _pendingPreview = null;
                           }),
                           icon: const Icon(Icons.close, color: Colors.white54),
                         ),
@@ -697,6 +1037,20 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
                   padding: EdgeInsets.fromLTRB(8.h, 0, 8.h, 16.v),
                   child: Row(
                     children: [
+                      IconButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _pickPhoto(ImageSource.gallery),
+                        icon: const Icon(Icons.photo_library_outlined, color: AppDs.printGold),
+                        tooltip: 'lbl_print_chat_gallery'.tr,
+                      ),
+                      IconButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _pickPhoto(ImageSource.camera),
+                        icon: const Icon(Icons.photo_camera_outlined, color: AppDs.printGold),
+                        tooltip: 'lbl_print_chat_camera'.tr,
+                      ),
                       IconButton(
                         onPressed: _busy ? null : _pickFile,
                         icon: const Icon(Icons.attach_file, color: AppDs.printGold),
@@ -729,6 +1083,217 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+class _CustomOfferCard extends StatelessWidget {
+  const _CustomOfferCard({
+    required this.offer,
+    required this.mine,
+    required this.viewer,
+    required this.busy,
+    required this.canPay,
+    required this.onAccept,
+    required this.onDecline,
+    required this.onAskChanges,
+    required this.onWithdraw,
+    required this.onPay,
+  });
+
+  final PrintCustomOffer offer;
+  final bool mine;
+  final String viewer;
+  final bool busy;
+  final bool canPay;
+  final VoidCallback onAccept;
+  final VoidCallback onDecline;
+  final VoidCallback onAskChanges;
+  final VoidCallback onWithdraw;
+  final VoidCallback? onPay;
+
+  String get _statusLabel {
+    switch (offer.status) {
+      case 'accepted':
+        return 'lbl_print_offer_accepted'.tr;
+      case 'declined':
+        return 'lbl_print_offer_declined'.tr;
+      case 'withdrawn':
+        return 'lbl_print_offer_withdrawn'.tr;
+      case 'expired':
+        return 'lbl_print_offer_expired'.tr;
+      case 'needs_changes':
+        return 'lbl_print_offer_needs_changes'.tr;
+      default:
+        return 'lbl_print_offer_pending'.tr;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final revisions = offer.revisionsCount == null
+        ? 'lbl_print_unlimited'.tr
+        : '${offer.revisionsCount}';
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        width: MediaQuery.sizeOf(context).width * 0.84,
+        margin: EdgeInsets.only(bottom: 8.v),
+        padding: EdgeInsets.symmetric(horizontal: 14.h, vertical: 12.v),
+        decoration: BoxDecoration(
+          color: AppDs.surfaceRaised,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppDs.printGold.withValues(alpha: 0.45)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'lbl_print_custom_offer'.tr,
+              style: const TextStyle(
+                color: AppDs.printGold,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            SizedBox(height: 4.v),
+            Text(
+              _statusLabel,
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+            SizedBox(height: 8.v),
+            Text(
+              '${offer.currency} ${offer.amount.toStringAsFixed(2)} · ${offer.etaHours}h',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if ((offer.note ?? '').isNotEmpty) ...[
+              SizedBox(height: 6.v),
+              Text(offer.note!, style: const TextStyle(color: Colors.white)),
+            ],
+            SizedBox(height: 4.v),
+            Text(
+              '${'lbl_print_revisions'.tr}: $revisions',
+              style: const TextStyle(color: Colors.white54, fontSize: 12),
+            ),
+            if ((offer.changeNote ?? '').isNotEmpty) ...[
+              SizedBox(height: 6.v),
+              Text(
+                offer.changeNote!,
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+            ],
+            if (viewer == 'customer' && offer.status == 'pending') ...[
+              SizedBox(height: 8.v),
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: busy ? null : onAccept,
+                    child: Text('lbl_print_accept'.tr),
+                  ),
+                  TextButton(
+                    onPressed: busy ? null : onDecline,
+                    child: Text('lbl_print_decline'.tr),
+                  ),
+                  TextButton(
+                    onPressed: busy ? null : onAskChanges,
+                    child: Text('lbl_print_ask_changes'.tr),
+                  ),
+                ],
+              ),
+            ],
+            if (viewer == 'shop' && offer.isOpen)
+              TextButton(
+                onPressed: busy ? null : onWithdraw,
+                child: Text('lbl_print_withdraw_offer'.tr),
+              ),
+            if (canPay && onPay != null)
+              PrintGoldButton(
+                label: 'lbl_print_pay_now'.tr,
+                onPressed: busy ? null : onPay,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChatAttachment extends StatelessWidget {
+  const _ChatAttachment({
+    required this.attachment,
+    required this.mine,
+    required this.onOpen,
+  });
+
+  final PrintChatAttachment attachment;
+  final bool mine;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = attachment.url?.trim() ?? '';
+    if (attachment.isImage && url.isNotEmpty) {
+      return Padding(
+        padding: EdgeInsets.only(top: 8.v),
+        child: GestureDetector(
+          onTap: onOpen,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Image(
+              image: musamiAuthenticatedNetworkImage(url),
+              width: 220,
+              height: 160,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => _fileRow(),
+            ),
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.only(top: 8.v),
+      child: _fileRow(),
+    );
+  }
+
+  Widget _fileRow() {
+    return InkWell(
+      onTap: onOpen,
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 10.h, vertical: 8.v),
+        decoration: BoxDecoration(
+          color: mine
+              ? Colors.black.withValues(alpha: 0.08)
+              : Colors.white.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              attachment.isImage ? Icons.image_outlined : Icons.attach_file,
+              size: 18,
+              color: mine ? Colors.black87 : AppDs.printGold,
+            ),
+            SizedBox(width: 6.h),
+            Flexible(
+              child: Text(
+                attachment.name ?? 'lbl_print_attachment'.tr,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: mine ? Colors.black87 : Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -388,6 +388,8 @@ class PrintChatMessage {
 
   bool get isDesignerOffer => meta?['type']?.toString() == 'designer_offer';
 
+  bool get isCustomOffer => meta?['type']?.toString() == 'custom_offer';
+
   double? get offerAmount => PrintShopSummary._asDouble(meta?['amount']);
 
   Map<String, dynamic>? get replyTo {
@@ -606,6 +608,8 @@ class PrintOrder {
     this.riderConversationId,
     this.hasPendingChangeRequest = false,
     this.activeChangeRequest,
+    this.shopRing,
+    this.activeCustomOffer,
   });
 
   final int id;
@@ -641,6 +645,12 @@ class PrintOrder {
   final int? riderConversationId;
   final bool hasPendingChangeRequest;
   final PrintChangeRequest? activeChangeRequest;
+
+  /// Set only for the shop that still owes a quote. Null once they respond.
+  final PrintShopRing? shopRing;
+
+  /// Shop offer still waiting on the designer. Null once it is closed.
+  final PrintCustomOffer? activeCustomOffer;
 
   String? get designDownloadUrl {
     final printUrl = printFileUrl?.trim();
@@ -771,6 +781,93 @@ class PrintOrder {
               (json['active_change_request'] as Map).cast<String, dynamic>(),
             )
           : null,
+      shopRing: json['shop_ring'] is Map
+          ? PrintShopRing.fromJson(
+              (json['shop_ring'] as Map).cast<String, dynamic>(),
+            )
+          : null,
+      activeCustomOffer: json['active_custom_offer'] is Map
+          ? PrintCustomOffer.fromJson(
+              (json['active_custom_offer'] as Map).cast<String, dynamic>(),
+            )
+          : null,
+    );
+  }
+}
+
+/// Shop → designer custom offer. Payment still goes through the accepted quote.
+class PrintCustomOffer {
+  const PrintCustomOffer({
+    required this.id,
+    required this.amount,
+    required this.etaHours,
+    required this.status,
+    this.note,
+    this.revisionsCount,
+    this.expiresAt,
+    this.changeNote,
+    this.currency = 'SAR',
+  });
+
+  final int id;
+  final double amount;
+  final int etaHours;
+  final String status;
+  final String? note;
+  final int? revisionsCount;
+  final String? expiresAt;
+  final String? changeNote;
+  final String currency;
+
+  bool get isOpen => status == 'pending' || status == 'needs_changes';
+
+  factory PrintCustomOffer.fromJson(Map<String, dynamic> json) {
+    return PrintCustomOffer(
+      id: PrintSpec._asInt(json['id'] ?? json['offer_id']) ?? 0,
+      amount: PrintShopSummary._asDouble(json['amount']) ?? 0,
+      etaHours: PrintSpec._asInt(json['eta_hours']) ?? 0,
+      status: json['status']?.toString() ?? 'pending',
+      note: json['note']?.toString(),
+      revisionsCount: PrintSpec._asInt(json['revisions_count']),
+      expiresAt: json['expires_at']?.toString(),
+      changeNote: json['change_note']?.toString(),
+      currency: json['currency']?.toString() ?? 'SAR',
+    );
+  }
+}
+
+/// Server cue for the shop ringtone. Present only while that shop must respond.
+class PrintShopRing {
+  const PrintShopRing({
+    required this.action,
+    required this.orderId,
+    required this.shopId,
+    required this.orderNumber,
+    required this.intervalSeconds,
+    required this.maxRepeats,
+    required this.maxSeconds,
+    required this.startedAt,
+  });
+
+  final String action;
+  final int orderId;
+  final int shopId;
+  final int orderNumber;
+  final int intervalSeconds;
+  final int maxRepeats;
+  final int maxSeconds;
+  final DateTime? startedAt;
+
+  factory PrintShopRing.fromJson(Map<String, dynamic> json) {
+    return PrintShopRing(
+      action: json['action']?.toString() ?? '',
+      orderId: PrintSpec._asInt(json['order_id']) ?? 0,
+      shopId: PrintSpec._asInt(json['shop_id']) ?? 0,
+      orderNumber: PrintSpec._asInt(json['order_number']) ?? 0,
+      intervalSeconds: PrintSpec._asInt(json['interval_seconds']) ?? 8,
+      maxRepeats: PrintSpec._asInt(json['max_repeats']) ?? 1,
+      maxSeconds: PrintSpec._asInt(json['max_seconds']) ?? 360,
+      startedAt: DateTime.tryParse(json['started_at']?.toString() ?? ''),
     );
   }
 }

@@ -556,6 +556,114 @@ class PrintRepository {
     );
   }
 
+  Future<PrintResult<PrintOrder>> createCustomOffer({
+    required int orderId,
+    required double amount,
+    required int etaHours,
+    required String note,
+    int? expiresInHours,
+    int? revisionsCount,
+  }) {
+    return _sendOrder(
+      () => _dio.post<Map<String, dynamic>>(
+        'print/orders/$orderId/custom-offers',
+        data: _customOfferBody(
+          amount: amount,
+          etaHours: etaHours,
+          note: note,
+          expiresInHours: expiresInHours,
+          revisionsCount: revisionsCount,
+        ),
+      ),
+    );
+  }
+
+  Future<PrintResult<PrintOrder>> updateCustomOffer({
+    required int orderId,
+    required int offerId,
+    required double amount,
+    required int etaHours,
+    required String note,
+    int? expiresInHours,
+    int? revisionsCount,
+  }) {
+    return _sendOrder(
+      () => _dio.patch<Map<String, dynamic>>(
+        'print/orders/$orderId/custom-offers/$offerId',
+        data: _customOfferBody(
+          amount: amount,
+          etaHours: etaHours,
+          note: note,
+          expiresInHours: expiresInHours,
+          revisionsCount: revisionsCount,
+        ),
+      ),
+    );
+  }
+
+  Map<String, dynamic> _customOfferBody({
+    required double amount,
+    required int etaHours,
+    required String note,
+    int? expiresInHours,
+    int? revisionsCount,
+  }) {
+    return {
+      'amount': amount,
+      'eta_hours': etaHours,
+      'note': note,
+      if (expiresInHours != null && expiresInHours > 0)
+        'expires_in_hours': expiresInHours,
+      if (revisionsCount != null) 'revisions_count': revisionsCount,
+    };
+  }
+
+  Future<PrintResult<PrintOrder>> withdrawCustomOffer({
+    required int orderId,
+    required int offerId,
+  }) {
+    return _sendOrder(
+      () => _dio.post<Map<String, dynamic>>(
+        'print/orders/$orderId/custom-offers/$offerId/withdraw',
+      ),
+    );
+  }
+
+  Future<PrintResult<PrintOrder>> acceptCustomOffer({
+    required int orderId,
+    required int offerId,
+  }) {
+    return _sendOrder(
+      () => _dio.post<Map<String, dynamic>>(
+        'print/orders/$orderId/custom-offers/$offerId/accept',
+      ),
+    );
+  }
+
+  Future<PrintResult<PrintOrder>> declineCustomOffer({
+    required int orderId,
+    required int offerId,
+  }) {
+    return _sendOrder(
+      () => _dio.post<Map<String, dynamic>>(
+        'print/orders/$orderId/custom-offers/$offerId/decline',
+      ),
+    );
+  }
+
+  Future<PrintResult<PrintOrder>> askCustomOfferChanges({
+    required int orderId,
+    required int offerId,
+    required String note,
+  }) {
+    return _sendOrder(
+      () => _dio.post<Map<String, dynamic>>(
+        'print/orders/$orderId/custom-offers/$offerId/ask-changes',
+        data: {'note': note},
+      ),
+    );
+  }
+
   Future<PrintResult<PrintOrder>> createQuote({
     required int orderId,
     String? note,

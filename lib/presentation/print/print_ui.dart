@@ -1529,10 +1529,10 @@ class PrintQtyPlate extends StatelessWidget {
     super.key,
     required this.value,
     required this.onChanged,
-    this.min = 10,
+    this.min = 1,
     this.max = 2000,
     this.step = 10,
-    this.presets = const [50, 100, 250, 500, 1000],
+    this.presets = const [1, 50, 100, 250, 500, 1000],
   });
 
   final int value;
@@ -1542,7 +1542,11 @@ class PrintQtyPlate extends StatelessWidget {
   final int step;
   final List<int> presets;
 
-  void _bump(int delta) {
+  void _bump(int direction) {
+    // Step by 1 up to 10 so a single copy is selectable, then by [step].
+    final delta = direction < 0
+        ? (value <= 10 ? -1 : -step)
+        : (value < 10 ? 1 : step);
     final next = (value + delta).clamp(min, max);
     if (next != value) onChanged(next);
   }
@@ -1563,7 +1567,7 @@ class PrintQtyPlate extends StatelessWidget {
             children: [
               _QtyBtn(
                 icon: Icons.remove,
-                onTap: value > min ? () => _bump(-step) : null,
+                onTap: value > min ? () => _bump(-1) : null,
               ),
               Expanded(
                 child: Column(
@@ -1589,7 +1593,7 @@ class PrintQtyPlate extends StatelessWidget {
               ),
               _QtyBtn(
                 icon: Icons.add,
-                onTap: value < max ? () => _bump(step) : null,
+                onTap: value < max ? () => _bump(1) : null,
               ),
             ],
           ),

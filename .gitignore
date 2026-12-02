@@ -19,6 +19,7 @@ build/
 # Flutter
 /android/local.properties
 /ios/Flutter/Generated.xcconfig
+/ios/Runner/SocialAuth.local.xcconfig
 /ios/Flutter/flutter_export_environment.sh
 
 # Firebase Admin SDK private keys — never commit

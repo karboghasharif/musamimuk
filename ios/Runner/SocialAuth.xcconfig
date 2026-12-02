@@ -15,6 +15,8 @@ GOOGLE_REVERSED_CLIENT_ID=
 FACEBOOK_APP_ID=
 FACEBOOK_CLIENT_TOKEN=
 FACEBOOK_DISPLAY_NAME=Musamimuk
-// Maps — set a restricted iOS key before release (do not commit production keys).
+// Maps key lives in SocialAuth.local.xcconfig (gitignored). Do not assign
+// GOOGLE_MAPS_API_KEY in this file: an assignment here overrides the include,
+// Info.plist stays empty, and the Google Maps SDK aborts on the first map.
 // Google Cloud → Credentials → API key restricted to iOS apps + bundle com.musamimuk.ios.app
-GOOGLE_MAPS_API_KEY=
+#include? "SocialAuth.local.xcconfig"

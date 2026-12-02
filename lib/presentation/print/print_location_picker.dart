@@ -7,6 +7,7 @@ import 'package:toastification/toastification.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_export.dart';
+import '../../core/config/google_maps_config.dart';
 import '../../core/utils/app_toast.dart';
 import 'print_kyc_wizard.dart';
 import 'print_places_service.dart';
@@ -118,6 +119,9 @@ class _PrintLocationPickerState extends State<PrintLocationPicker> {
   final _places = PrintPlacesService();
   GoogleMapController? _mapController;
   LatLng _pin = kPrintMapFallback;
+  /// null while the native key check is in flight. False keeps the map view
+  /// out of the tree so iOS cannot abort in GMSServices.
+  bool? _nativeMapReady;
   bool _syncingFields = false;
   bool _locating = false;
   bool _geocoding = false;
@@ -130,6 +134,7 @@ class _PrintLocationPickerState extends State<PrintLocationPicker> {
     _pin = existing ?? kPrintMapFallback;
     widget.latController.addListener(_onFieldEdited);
     widget.lngController.addListener(_onFieldEdited);
+    unawaited(_resolveNativeMap());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (existing != null) {
@@ -149,6 +154,12 @@ class _PrintLocationPickerState extends State<PrintLocationPicker> {
     widget.lngController.removeListener(_onFieldEdited);
     _mapController?.dispose();
     super.dispose();
+  }
+
+  Future<void> _resolveNativeMap() async {
+    final ready = await GoogleMapsConfig.canShowNativeMap();
+    if (!mounted) return;
+    setState(() => _nativeMapReady = ready);
   }
 
   LatLng? _latLngFromFields() {
@@ -361,38 +372,62 @@ class _PrintLocationPickerState extends State<PrintLocationPicker> {
             height: 240.v,
             child: Stack(
               children: [
-                GoogleMap(
-                  initialCameraPosition: CameraPosition(
-                    target: _pin,
-                    zoom: 15,
-                  ),
-                  markers: {
-                    Marker(
-                      markerId: const MarkerId('print_pin'),
-                      position: _pin,
-                      draggable: true,
-                      icon: BitmapDescriptor.defaultMarkerWithHue(
-                        BitmapDescriptor.hueYellow,
-                      ),
-                      infoWindow: InfoWindow(
-                        title: 'lbl_print_map_pin'.tr,
-                      ),
-                      onDragEnd: (pos) => _applyPin(pos),
+                if (_nativeMapReady == true)
+                  GoogleMap(
+                    initialCameraPosition: CameraPosition(
+                      target: _pin,
+                      zoom: 15,
                     ),
-                  },
-                  myLocationEnabled: true,
-                  myLocationButtonEnabled: false,
-                  zoomControlsEnabled: false,
-                  mapToolbarEnabled: false,
-                  compassEnabled: false,
-                  onMapCreated: (c) async {
-                    _mapController = c;
-                    await c.animateCamera(
-                      CameraUpdate.newLatLngZoom(_pin, 16),
-                    );
-                  },
-                  onTap: (pos) => _applyPin(pos),
-                ),
+                    markers: {
+                      Marker(
+                        markerId: const MarkerId('print_pin'),
+                        position: _pin,
+                        draggable: true,
+                        icon: BitmapDescriptor.defaultMarkerWithHue(
+                          BitmapDescriptor.hueYellow,
+                        ),
+                        infoWindow: InfoWindow(
+                          title: 'lbl_print_map_pin'.tr,
+                        ),
+                        onDragEnd: (pos) => _applyPin(pos),
+                      ),
+                    },
+                    myLocationEnabled: true,
+                    myLocationButtonEnabled: false,
+                    zoomControlsEnabled: false,
+                    mapToolbarEnabled: false,
+                    compassEnabled: false,
+                    onMapCreated: (c) async {
+                      _mapController = c;
+                      await c.animateCamera(
+                        CameraUpdate.newLatLngZoom(_pin, 16),
+                      );
+                    },
+                    onTap: (pos) => _applyPin(pos),
+                  )
+                else
+                  ColoredBox(
+                    color: AppDs.surfaceRaised,
+                    child: Center(
+                      child: _nativeMapReady == null
+                          ? SizedBox(
+                              width: 28.adaptSize,
+                              height: 28.adaptSize,
+                              child: const CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: AppDs.accentYellow,
+                              ),
+                            )
+                          : Padding(
+                              padding: EdgeInsets.all(AppDs.space4.h),
+                              child: AppText(
+                                'msg_print_map_pin_help'.tr,
+                                variant: AppTextVariant.secondary,
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                    ),
+                  ),
                 PositionedDirectional(
                   top: AppDs.space2.v,
                   end: AppDs.space2.h,

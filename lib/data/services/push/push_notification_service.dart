@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:musamimuk/core/app_export.dart';
 import 'package:musamimuk/core/network/api_client.dart';
+import 'package:musamimuk/data/services/push/print_shop_ring.dart';
 import 'package:musamimuk/firebase_options.dart';
 
 /// Android notification channel used for FCM display while app is foregrounded.
@@ -20,6 +21,7 @@ const String kMusamimukPushChannelDesc =
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await PrintShopRingPlayer.instance.handlePush(message.data);
   if (kDebugMode) {
     debugPrint(
       'FCM background: ${message.messageId} '
@@ -242,6 +244,7 @@ class PushNotificationService {
   }
 
   Future<void> _onForegroundMessage(RemoteMessage message) async {
+    await PrintShopRingPlayer.instance.handlePush(message.data);
     final notification = message.notification;
     final title = (notification?.title ?? message.data['title'] ?? '')
         .toString()

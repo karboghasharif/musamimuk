@@ -10,6 +10,7 @@ import '../../core/network/authenticated_image.dart';
 import '../../core/utils/app_toast.dart';
 import '../../data/models/print_models.dart';
 import '../../data/repositories/print_repository.dart';
+import '../../data/services/push/print_shop_ring.dart';
 import '../subscription/push_auth_sync.dart';
 import 'print_earnings_card.dart';
 import 'print_dispute_sheet.dart';
@@ -497,6 +498,7 @@ class _PrintShopHomeScreenState extends State<PrintShopHomeScreen> {
       _loading = false;
     });
     _promptReviews(rows);
+    unawaited(PrintShopRingPlayer.instance.syncOrders(rows));
   }
 
   void _promptReviews(List<PrintOrder> rows) {
@@ -562,6 +564,7 @@ class _PrintShopHomeScreenState extends State<PrintShopHomeScreen> {
       );
     }
     _promptReviews(rows);
+    unawaited(PrintShopRingPlayer.instance.syncOrders(rows));
   }
 
   int get _quoteCount =>
@@ -1301,6 +1304,7 @@ class _PrintShopOrderPanelState extends State<PrintShopOrderPanel> {
       showAppToast(result.message, type: ToastificationType.error);
       return;
     }
+    await PrintShopRingPlayer.instance.stopOrder(widget.order.id);
     widget.onChanged();
   }
 
@@ -1313,6 +1317,7 @@ class _PrintShopOrderPanelState extends State<PrintShopOrderPanel> {
       showAppToast(result.message, type: ToastificationType.error);
       return;
     }
+    await PrintShopRingPlayer.instance.stopOrder(widget.order.id);
     widget.onChanged();
   }
 
