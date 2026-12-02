@@ -847,6 +847,7 @@ class PrintShopRing {
     required this.maxRepeats,
     required this.maxSeconds,
     required this.startedAt,
+    this.serverRepeat = false,
   });
 
   final String action;
@@ -858,6 +859,9 @@ class PrintShopRing {
   final int maxSeconds;
   final DateTime? startedAt;
 
+  /// True when the API queue resends the alert after the app is closed.
+  final bool serverRepeat;
+
   factory PrintShopRing.fromJson(Map<String, dynamic> json) {
     return PrintShopRing(
       action: json['action']?.toString() ?? '',
@@ -868,6 +872,8 @@ class PrintShopRing {
       maxRepeats: PrintSpec._asInt(json['max_repeats']) ?? 1,
       maxSeconds: PrintSpec._asInt(json['max_seconds']) ?? 360,
       startedAt: DateTime.tryParse(json['started_at']?.toString() ?? ''),
+      serverRepeat: json['server_repeat'] == true ||
+          json['server_repeat']?.toString() == '1',
     );
   }
 }

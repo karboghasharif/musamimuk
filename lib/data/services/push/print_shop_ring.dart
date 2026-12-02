@@ -8,6 +8,8 @@ import 'package:musamimuk/core/utils/pref_utils.dart';
 import 'package:musamimuk/data/models/print_models.dart';
 import 'package:musamimuk/localization/app_localization.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 
 /// How long a shop ringtone may keep going, taken from the server cue.
 class ShopRingDirector {
@@ -56,6 +58,9 @@ class PrintShopRingPlayer {
   static const String channelName = 'Print request ring';
   static const String soundResource = 'print_shop_ring';
   static const int clipSeconds = 14;
+  static const int _backgroundNotificationId = 879001;
+  static const int _offlineSlots = 20;
+  static const int _offlineLeadSeconds = 2;
   static const String _silencedKey = 'print_shop_ring_silenced';
 
   final FlutterLocalNotificationsPlugin _local =
@@ -65,8 +70,10 @@ class PrintShopRingPlayer {
   final Set<int> _silenced = {};
   AudioPlayer? _tone;
   bool _toneOn = false;
+  bool _backgroundHeld = false;
   bool _channelReady = false;
   bool _silenceLoaded = false;
+  bool _timeZoneReady = false;
 
   Future<void> syncOrders(List<PrintOrder> orders) async {
     if (!_canHearShopRings()) {
@@ -77,9 +84,11 @@ class PrintShopRingPlayer {
     final now = DateTime.now();
     final cues = _cuesFor(orders, now);
     final wanted = cues.map((cue) => cue.orderId).toSet();
-    for (final orderId in _playing.keys.toList()) {
-      if (!wanted.contains(orderId)) {
-        await _halt(orderId, remember: false);
+    for (final order in orders) {
+      if (wanted.contains(order.id)) continue;
+      await _cancelOfflineChimes(order.id);
+      if (_playing.containsKey(order.id)) {
+        await _halt(order.id, remember: false);
       }
     }
     for (final cue in cues) {
@@ -118,6 +127,8 @@ class PrintShopRingPlayer {
       maxSeconds:
           int.tryParse(data['ring_max_seconds']?.toString() ?? '') ?? 360,
       startedAt: started,
+      serverRepeat: data['ring_server_repeat']?.toString() == '1' ||
+          data['server_repeat']?.toString() == '1',
     );
     if (!ShopRingDirector.shouldContinue(
       ring: cue,
@@ -180,6 +191,7 @@ class PrintShopRingPlayer {
     }
     final playing = _playing.remove(orderId);
     playing?.timer.cancel();
+    await _cancelOfflineChimes(orderId);
     if (_playing.isEmpty) await _stopTone();
     if (!_channelReady && playing == null) return;
     try {
@@ -230,11 +242,12 @@ class PrintShopRingPlayer {
     await _chime(cue, playSound: !toneOn);
     final playing = _PlayingRing(cue);
     _playing[cue.orderId] = playing;
-    final gap = math.max(cue.intervalSeconds, clipSeconds).clamp(3, 120);
+    final gap = _gapSeconds(cue);
     playing.timer = Timer.periodic(
       Duration(seconds: gap),
       (_) => unawaited(_onTick(cue.orderId)),
     );
+    await _armOfflineChimes(cue, playing.repeats);
   }
 
   Future<void> _onTick(int orderId) async {
@@ -250,7 +263,105 @@ class PrintShopRingPlayer {
     }
     playing.repeats += 1;
     await _chime(playing.cue, playSound: !_toneOn);
+    await _armOfflineChimes(playing.cue, playing.repeats);
   }
+
+  int _gapSeconds(PrintShopRing cue) =>
+      math.max(cue.intervalSeconds, clipSeconds).clamp(3, 120);
+
+  void _ensureTimeZone() {
+    if (_timeZoneReady) return;
+    tzdata.initializeTimeZones();
+    tz.setLocalLocation(tz.UTC);
+    _timeZoneReady = true;
+  }
+
+  /// OS alarms keep chiming after the process is killed. While this process
+  /// is alive the timer pushes them forward so they do not double the loop.
+  Future<void> _armOfflineChimes(PrintShopRing cue, int repeatsPlayed) async {
+    if (kIsWeb || cue.serverRepeat) return;
+    await _ensureChannel();
+    _ensureTimeZone();
+    await _cancelOfflineChimes(cue.orderId);
+    final gap = _gapSeconds(cue);
+    final title = AppLocalization.translate('lbl_print_new_request');
+    final number = cue.orderNumber > 0 ? '#${cue.orderNumber}' : '';
+    final details = _details(playSound: true);
+    final origin = DateTime.now();
+    var repeats = repeatsPlayed;
+    var delay = gap + _offlineLeadSeconds;
+    for (var slot = 0; slot < _offlineSlots; slot++) {
+      final when = origin.add(Duration(seconds: delay));
+      if (!ShopRingDirector.shouldContinue(
+        ring: cue,
+        now: when,
+        repeatsPlayed: repeats,
+      )) {
+        break;
+      }
+      try {
+        await _scheduleChime(
+          id: _offlineId(cue.orderId, slot),
+          title: title,
+          body: number,
+          when: when,
+          details: details,
+          payload: 'shop-ring:${cue.orderId}',
+        );
+      } catch (error) {
+        if (kDebugMode) debugPrint('Shop ring schedule failed: $error');
+        break;
+      }
+      repeats += 1;
+      delay += gap;
+    }
+  }
+
+  Future<void> _scheduleChime({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime when,
+    required NotificationDetails details,
+    required String payload,
+  }) async {
+    final scheduledDate = tz.TZDateTime.from(when.toUtc(), tz.UTC);
+    try {
+      await _local.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: scheduledDate,
+        notificationDetails: details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        payload: payload,
+      );
+    } catch (_) {
+      await _local.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: scheduledDate,
+        notificationDetails: details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: payload,
+      );
+    }
+  }
+
+  Future<void> _cancelOfflineChimes(int orderId) async {
+    if (kIsWeb || orderId <= 0) return;
+    for (var slot = 0; slot < _offlineSlots; slot++) {
+      try {
+        await _local.cancel(id: _offlineId(orderId, slot));
+      } catch (error) {
+        if (kDebugMode) debugPrint('Shop ring schedule cancel failed: $error');
+      }
+    }
+  }
+
+  int _offlineId(int orderId, int slot) =>
+      1100000 + (orderId % 40000) * _offlineSlots + slot;
 
   Future<void> _ensureChannel() async {
     if (_channelReady || kIsWeb) return;
@@ -283,11 +394,30 @@ class PrintShopRingPlayer {
     if (kIsWeb) return false;
     try {
       final player = _tone ??= AudioPlayer();
-      if (_toneOn) return true;
+      if (_toneOn) {
+        await _holdInBackground();
+        return true;
+      }
+      // Playback (not the silent-switch ambient session) so iOS keeps the
+      // loop alive after the app leaves the foreground. Android uses an
+      // alarm stream plus a foreground service for the same reason.
+      await player.setAudioContext(
+        AudioContext(
+          iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
+          android: const AudioContextAndroid(
+            stayAwake: true,
+            contentType: AndroidContentType.sonification,
+            usageType: AndroidUsageType.alarm,
+            audioFocus: AndroidAudioFocus.gain,
+          ),
+        ),
+      );
+      await player.setPlayerMode(PlayerMode.mediaPlayer);
       await player.setReleaseMode(ReleaseMode.loop);
       await player.setVolume(1);
       await player.play(AssetSource('sounds/$soundResource.mp3'));
       _toneOn = true;
+      await _holdInBackground();
       return true;
     } catch (error) {
       if (kDebugMode) debugPrint('Shop ring tone failed: $error');
@@ -295,14 +425,92 @@ class PrintShopRingPlayer {
     }
   }
 
+  Future<void> _holdInBackground() async {
+    if (_backgroundHeld || kIsWeb) return;
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      _backgroundHeld = true;
+      return;
+    }
+    try {
+      final title = AppLocalization.translate('lbl_print_new_request');
+      final androidPlugin = _local.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      await androidPlugin?.startForegroundService(
+        id: _backgroundNotificationId,
+        title: title,
+        body: title,
+        notificationDetails: AndroidNotificationDetails(
+          channelId,
+          channelName,
+          channelDescription:
+              'Repeats until the shop quotes or declines a print request.',
+          importance: Importance.max,
+          priority: Priority.max,
+          category: AndroidNotificationCategory.alarm,
+          ongoing: true,
+          autoCancel: false,
+          playSound: false,
+          audioAttributesUsage: AudioAttributesUsage.alarm,
+          icon: '@mipmap/ic_launcher',
+        ),
+        foregroundServiceTypes: {
+          AndroidServiceForegroundType.foregroundServiceTypeMediaPlayback,
+        },
+      );
+      _backgroundHeld = true;
+    } catch (error) {
+      if (kDebugMode) debugPrint('Shop ring background hold failed: $error');
+    }
+  }
+
+  Future<void> _releaseBackground() async {
+    if (!_backgroundHeld) return;
+    _backgroundHeld = false;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final androidPlugin = _local.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      await androidPlugin?.stopForegroundService();
+    } catch (error) {
+      if (kDebugMode) debugPrint('Shop ring background release failed: $error');
+    }
+  }
+
   Future<void> _stopTone() async {
-    if (!_toneOn) return;
+    if (!_toneOn && !_backgroundHeld) return;
     _toneOn = false;
     try {
       await _tone?.stop();
     } catch (error) {
       if (kDebugMode) debugPrint('Shop ring tone stop failed: $error');
     }
+    await _releaseBackground();
+  }
+
+  NotificationDetails _details({required bool playSound}) {
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        channelId,
+        channelName,
+        channelDescription:
+            'Repeats until the shop quotes or declines a print request.',
+        importance: Importance.max,
+        priority: Priority.max,
+        category: AndroidNotificationCategory.alarm,
+        playSound: playSound,
+        sound: playSound
+            ? const RawResourceAndroidNotificationSound(soundResource)
+            : null,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+        icon: '@mipmap/ic_launcher',
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentSound: playSound,
+        sound: playSound ? '$soundResource.wav' : null,
+        interruptionLevel: InterruptionLevel.active,
+      ),
+    );
   }
 
   Future<void> _chime(PrintShopRing cue, {required bool playSound}) async {
@@ -313,29 +521,7 @@ class PrintShopRingPlayer {
         id: _notificationId(cue.orderId),
         title: title,
         body: number,
-        notificationDetails: NotificationDetails(
-          android: AndroidNotificationDetails(
-            channelId,
-            channelName,
-            channelDescription:
-                'Repeats until the shop quotes or declines a print request.',
-            importance: Importance.max,
-            priority: Priority.max,
-            category: AndroidNotificationCategory.alarm,
-            playSound: playSound,
-            sound: playSound
-                ? const RawResourceAndroidNotificationSound(soundResource)
-                : null,
-            audioAttributesUsage: AudioAttributesUsage.alarm,
-            icon: '@mipmap/ic_launcher',
-          ),
-          iOS: DarwinNotificationDetails(
-            presentAlert: true,
-            presentSound: playSound,
-            sound: playSound ? '$soundResource.wav' : null,
-            interruptionLevel: InterruptionLevel.active,
-          ),
-        ),
+        notificationDetails: _details(playSound: playSound),
         payload: 'shop-ring:${cue.orderId}',
       );
     } catch (error) {

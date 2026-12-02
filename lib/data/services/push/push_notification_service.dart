@@ -245,6 +245,8 @@ class PushNotificationService {
 
   Future<void> _onForegroundMessage(RemoteMessage message) async {
     await PrintShopRingPlayer.instance.handlePush(message.data);
+    final ringAction = message.data['ring_action']?.toString() ?? '';
+    if (ringAction == 'start' || ringAction == 'stop') return;
     final notification = message.notification;
     final title = (notification?.title ?? message.data['title'] ?? '')
         .toString()

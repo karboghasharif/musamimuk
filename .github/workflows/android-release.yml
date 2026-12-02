@@ -200,8 +200,9 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.musamimuk.app
           releaseFiles: build/app/outputs/bundle/release/app-release.aab
-          track: ${{ github.event.inputs.track || 'production' }}
+          tracks: ${{ github.event.inputs.track || 'production' }}
           status: completed
-          # Play Console is in manual-review mode: API cannot auto-send for review.
-          # After upload succeeds, open Publishing overview → Send for review.
-          changesNotSentForReview: true
+          # Play Console currently sends changes for review automatically.
+          # Do not set changesNotSentForReview — the API rejects the upload
+          # with "the query parameter must not be set". If Console is switched
+          # back to manual review, add: changesNotSentForReview: true
