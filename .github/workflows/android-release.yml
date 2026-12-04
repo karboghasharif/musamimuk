@@ -62,7 +62,21 @@ jobs:
           fi
           echo "Using sdkmanager: $SM"
           yes | "$SM" --licenses >/dev/null || true
-          "$SM" "platforms;android-37" "ndk;28.2.13676358"
+          # API 37 is published as android-37.0, not android-37.
+          # pipefail is off so `yes` closing the pipe does not fail a good install.
+          set +o pipefail
+          yes | "$SM" "platforms;android-37.0"
+          platform_status=$?
+          set -o pipefail
+          if [ "$platform_status" -ne 0 ]; then
+            echo "sdkmanager platforms;android-37.0 failed: $platform_status"
+            exit "$platform_status"
+          fi
+          if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
+            ln -s android-37.0 "$SDK_ROOT/platforms/android-37"
+          fi
+          "$SM" "ndk;28.2.13676358"
+          ls -la "$SDK_ROOT/platforms" || true
           ls -la "$SDK_ROOT/ndk" || true
 
       - name: Pub get
