@@ -31,27 +31,21 @@ class CustomPinCodeTextField extends StatelessWidget {
         : pinCodeTextFieldWidget;
   }
 
-  Widget get pinCodeTextFieldWidget => PinCodeTextField(
-        appContext: context,
-        controller: controller,
+  Widget get pinCodeTextFieldWidget => MaterialPinField(
         length: 4,
         keyboardType: TextInputType.number,
-        textStyle: textStyle,
         hintStyle: hintStyle,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        enableActiveFill: true,
-        pinTheme: PinTheme(
-          fieldHeight: 63.h,
-          fieldWidth: 69.h,
-          shape: PinCodeFieldShape.box,
-          inactiveFillColor: appTheme.blueGray100,
-          activeFillColor: appTheme.blueGray100,
-          inactiveColor: Colors.transparent,
-          activeColor: Colors.transparent,
-          selectedColor: Colors.transparent,
-          selectedFillColor: appTheme.blueGray100,
-        ),
         onChanged: (value) => onChanged(value),
-        validator: validator,
+        theme: MaterialPinTheme(
+          shape: MaterialPinShape.filled,
+          cellSize: Size(69.h, 63.h),
+          fillColor: appTheme.blueGray100,
+          focusedFillColor: appTheme.blueGray100,
+          filledFillColor: appTheme.blueGray100,
+          borderColor: Colors.transparent,
+          focusedBorderColor: Colors.transparent,
+          textStyle: textStyle,
+        ),
       );
 }

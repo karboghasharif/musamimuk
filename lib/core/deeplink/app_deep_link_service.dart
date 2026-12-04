@@ -29,7 +29,11 @@ class AppDeepLinkService {
     try {
       final initial = await _appLinks.getInitialLink();
       if (initial != null) {
-        _pendingUri = initial;
+        if (_ready) {
+          unawaited(handleUri(initial));
+        } else {
+          _pendingUri = initial;
+        }
       }
     } catch (e) {
       if (kDebugMode) Logger.log('Deep link initial read failed: $e');

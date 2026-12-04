@@ -5,6 +5,7 @@ import 'package:toastification/toastification.dart';
 import '../../core/app_export.dart';
 import '../../core/config/revenue_cat_config.dart';
 import '../../core/utils/app_toast.dart';
+import '../../data/services/iap/iap_purchase_service.dart';
 import '../../data/services/revenue_cat/revenue_cat_service.dart';
 import '../../widgets/app_bar/appbar_leading_image.dart';
 import '../../widgets/app_bar/appbar_title.dart';
@@ -71,6 +72,17 @@ class _SubscriptionViewState extends State<_SubscriptionView> {
       }
       final result = await _rc.presentPaywall(onlyIfNeeded: true);
       if (!mounted) return;
+      if (result == PaywallResult.error || result == PaywallResult.notPresented) {
+        final handled = await _offerAppStorePlans();
+        if (!handled && mounted) {
+          showAppToast(
+            'msg_subscription_error'.tr,
+            type: ToastificationType.error,
+          );
+        }
+        await _rc.refreshCustomerInfo();
+        return;
+      }
       switch (result) {
         case PaywallResult.purchased:
         case PaywallResult.restored:
@@ -89,6 +101,60 @@ class _SubscriptionViewState extends State<_SubscriptionView> {
       }
       await _rc.refreshCustomerInfo();
     });
+  }
+
+  Future<bool> _offerAppStorePlans() async {
+    final iap = IapPurchaseService();
+    final products = await iap.queryProducts(
+      RevenueCatConfig.iosSubscriptionProductIds,
+    );
+    if (!mounted || products.isEmpty) return false;
+
+    final productId = await showDialog<String>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: Text('msg_choose_your_plan'.tr),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final product in products.values)
+                ListTile(
+                  title: Text(product.title),
+                  subtitle: Text(product.price),
+                  onTap: () => Navigator.pop(ctx, product.id),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('lbl_cancel'.tr),
+            ),
+          ],
+        );
+      },
+    );
+    if (productId == null || !mounted) return true;
+
+    final outcome = await iap.buySubscription(productId);
+    if (!mounted) return true;
+    if (outcome.canceled) return true;
+    if (!outcome.ok) {
+      showAppToast(
+        outcome.message.isNotEmpty
+            ? outcome.message
+            : 'msg_subscription_error'.tr,
+        type: ToastificationType.error,
+      );
+      return true;
+    }
+    showAppToast(
+      'msg_subscription_unlocked'.tr,
+      type: ToastificationType.success,
+    );
+    await _rc.refreshCustomerInfo();
+    return true;
   }
 
   Future<void> _restore() async {

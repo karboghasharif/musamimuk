@@ -59,6 +59,7 @@ class SessionManager {
     'user/register',
     'user/guest-login',
     'user/google-login',
+    'user/apple-login',
     'forgot-password',
     'reset-password',
     'user/logout',

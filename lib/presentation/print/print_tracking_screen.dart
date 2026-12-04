@@ -531,12 +531,18 @@ class _PrintTrackingScreenState extends State<PrintTrackingScreen> {
                 children: [
                   PrintStatusHero(
                     number: order.number,
-                    statusLabel: 'lbl_print_status_${order.status}'.tr,
+                    statusLabel: order.status == 'quote' && order.shopId == null
+                        ? 'msg_print_waiting_for_quotes'.tr
+                        : 'lbl_print_status_${order.status}'.tr,
                     shopName: order.shop?.name,
-                    totalLabel: order.total != null
+                    totalLabel: order.total != null &&
+                            (order.status != 'quote' || order.total! > 0)
                         ? '${'lbl_print_total_due'.tr} · ${printSar(order.total!)}'
                         : null,
-                    hint: _stageHint(order),
+                    hint: order.status == 'quote' &&
+                            (order.total == null || order.total == 0)
+                        ? 'msg_print_price_after_offer'.tr
+                        : _stageHint(order),
                   ),
                   if (order.dispute != null) ...[
                     SizedBox(height: AppDs.space3.v),
@@ -692,22 +698,34 @@ class _PrintTrackingScreenState extends State<PrintTrackingScreen> {
                     ),
                     SizedBox(height: AppDs.space3.v),
                   ],
+                  if (order.shopId == null && order.status == 'quote')
+                    Padding(
+                      padding: EdgeInsets.only(bottom: AppDs.space2.v),
+                      child: Text(
+                        'msg_print_chat_after_offer'.tr,
+                        style: AppTypography.caption(theme).copyWith(
+                          color: AppDs.textOnDarkSecondary,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
                   PrintTextActionRow(
                     actions: [
-                      (
-                        'lbl_print_message_shop'.tr,
-                        () => NavigatorService.pushNamed(
-                              AppRoutes.printChatScreen,
-                              arguments: {
-                                if (order.conversationId != null)
-                                  'conversationId': order.conversationId,
-                                'orderId': order.id,
-                                'shopId': order.shopId,
-                                'viewer': 'customer',
-                                'thread': 'customer_shop',
-                              },
-                            ),
-                      ),
+                      if (order.shopId != null)
+                        (
+                          'lbl_print_message_shop'.tr,
+                          () => NavigatorService.pushNamed(
+                                AppRoutes.printChatScreen,
+                                arguments: {
+                                  if (order.conversationId != null)
+                                    'conversationId': order.conversationId,
+                                  'orderId': order.id,
+                                  'shopId': order.shopId,
+                                  'viewer': 'customer',
+                                  'thread': 'customer_shop',
+                                },
+                              ),
+                        ),
                       if (order.canCancel)
                         ('lbl_print_cancel_order'.tr, _busy ? null : _cancelOrder),
                       if (order.dispute == null &&
@@ -743,68 +761,57 @@ class _PrintTrackingScreenState extends State<PrintTrackingScreen> {
                   ],
                   if (order.timeline.isNotEmpty) ...[
                     SizedBox(height: AppDs.space4.v),
-                    Theme(
-                      data: theme.copyWith(dividerColor: Colors.transparent),
-                      child: ExpansionTile(
-                        tilePadding: EdgeInsets.zero,
-                        childrenPadding: EdgeInsets.only(top: AppDs.space2.v),
-                        iconColor: AppDs.atelierBrass,
-                        collapsedIconColor: AppDs.textOnDarkSecondary,
-                        title: Text(
-                          'lbl_print_activity'.tr,
-                          style: AppTypography.body(theme).copyWith(
-                            color: AppDs.textOnDarkPrimary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        children: [
-                          for (final event in order.timeline.reversed.take(8))
-                            Padding(
-                              padding: EdgeInsets.only(bottom: AppDs.space3.v),
-                              child: Row(
+                    Text(
+                      'lbl_print_activity'.tr,
+                      style: AppTypography.body(theme).copyWith(
+                        color: AppDs.textOnDarkPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: AppDs.space3.v),
+                    for (final event in order.timeline.reversed.take(8))
+                      Padding(
+                        padding: EdgeInsets.only(bottom: AppDs.space3.v),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 8.adaptSize,
+                              height: 8.adaptSize,
+                              margin: EdgeInsets.only(top: 6.v),
+                              decoration: const BoxDecoration(
+                                color: AppDs.atelierBrass,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            SizedBox(width: AppDs.space3.h),
+                            Expanded(
+                              child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Container(
-                                    width: 8.adaptSize,
-                                    height: 8.adaptSize,
-                                    margin: EdgeInsets.only(top: 6.v),
-                                    decoration: const BoxDecoration(
-                                      color: AppDs.atelierBrass,
-                                      shape: BoxShape.circle,
+                                  Text(
+                                    event.title,
+                                    style: AppTypography.secondary(theme)
+                                        .copyWith(
+                                      color: AppDs.textOnDarkPrimary,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  SizedBox(width: AppDs.space3.h),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          event.title,
-                                          style: AppTypography.secondary(theme)
-                                              .copyWith(
-                                            color: AppDs.textOnDarkPrimary,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                        if (event.detail != null)
-                                          Text(
-                                            event.detail!,
-                                            style: AppTypography.caption(theme)
-                                                .copyWith(
-                                              color: AppDs.textOnDarkSecondary,
-                                              height: 1.35,
-                                            ),
-                                          ),
-                                      ],
+                                  if (event.detail != null)
+                                    Text(
+                                      event.detail!,
+                                      style: AppTypography.caption(theme)
+                                          .copyWith(
+                                        color: AppDs.textOnDarkSecondary,
+                                        height: 1.35,
+                                      ),
                                     ),
-                                  ),
                                 ],
                               ),
                             ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
                   ],
                 ],
               ),

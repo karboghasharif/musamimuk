@@ -94,6 +94,16 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
     super.dispose();
   }
 
+  bool _noShopYet(String message) {
+    return message.toLowerCase().contains('no shop');
+  }
+
+  bool get _waitingForShop {
+    if (_conversation != null) return false;
+    final shopId = _order?.shopId ?? widget.shopId;
+    return shopId == null || shopId <= 0;
+  }
+
   Future<void> _bootstrap() async {
     if (widget.conversationId != null) {
       await _reload();
@@ -121,7 +131,9 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
         }
       }
       setState(() => _loading = false);
-      showAppToast(opened.message, type: ToastificationType.error);
+      if (!_noShopYet(opened.message)) {
+        showAppToast(opened.message, type: ToastificationType.error);
+      }
       return;
     }
     setState(() {
@@ -205,7 +217,7 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
   }
 
   Future<void> _pickFile() async {
-    final result = await FilePicker.pickFiles(
+    final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: const [
         'jpg',
@@ -217,11 +229,10 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
         'doc',
         'docx',
       ],
-      withData: false,
     );
-    final file = result?.files.single;
     if (file == null || file.path == null) return;
-    if ((file.size) > 5 * 1024 * 1024) {
+    final fileBytes = file.lengthSync() ?? await file.length() ?? 0;
+    if (fileBytes > 5 * 1024 * 1024) {
       showAppToast('msg_print_chat_file_too_large'.tr, type: ToastificationType.error);
       return;
     }
@@ -628,6 +639,32 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
     return const [];
   }
 
+  Widget _chatWaiting(int? orderId) {
+    return Padding(
+      padding: EdgeInsets.all(AppDs.space4.h),
+      child: Column(
+        children: [
+          const Spacer(),
+          PrintEmptyWork(
+            icon: Icons.storefront_outlined,
+            title: 'msg_print_chat_waiting_title'.tr,
+            body: 'msg_print_chat_waiting_body'.tr,
+          ),
+          SizedBox(height: AppDs.space4.v),
+          if (orderId != null)
+            PrintGoldButton(
+              label: 'lbl_print_view_order'.tr,
+              onPressed: () => NavigatorService.pushNamed(
+                AppRoutes.printTrackingScreen,
+                arguments: {'orderId': orderId},
+              ),
+            ),
+          const Spacer(),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final title = _conversation?.peerName ??
@@ -651,6 +688,8 @@ class _PrintChatScreenState extends State<PrintChatScreen> {
       title: title,
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _waitingForShop
+          ? _chatWaiting(orderId)
           : Column(
               children: [
                 if (quoteReady && orderId != null)

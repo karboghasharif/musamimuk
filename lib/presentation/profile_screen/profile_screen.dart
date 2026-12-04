@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+import '../../core/auth/google_sign_in_session.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:toastification/toastification.dart';
@@ -284,7 +284,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await AuthRepository().logout();
     } catch (_) {}
     try {
-      await GoogleSignIn().signOut();
+      await GoogleSignInSession.signOut();
     } catch (_) {}
     syncWalletAfterAuth(forceReset: true);
     await SessionManager.instance.logout();
@@ -339,7 +339,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await AuthRepository().logout();
     } catch (_) {}
     try {
-      await GoogleSignIn().signOut();
+      await GoogleSignInSession.signOut();
     } catch (_) {}
     if (!mounted) return;
     showAppToast(

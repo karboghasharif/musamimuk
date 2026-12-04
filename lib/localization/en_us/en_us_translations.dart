@@ -417,6 +417,8 @@ final Map<String, String> enUs = {
   "lbl_update_build_hint": "Installed build {current} · required {required}",
   "msg_update_store_unavailable":
       "Could not open the store. Please update Musamimuk from Google Play.",
+  "msg_update_store_unavailable_ios":
+      "Could not open the store. Please update Musamimuk from the App Store.",
   "lbl_keyboard_letters": "Arabic letters",
   "lbl_keyboard_space": "Space",
   "lbl_pixels": "Pixels",
@@ -657,7 +659,6 @@ final Map<String, String> enUs = {
   "msg_rate_app_dialog_body":
       "Would you like to open Musamimuk on Google Play to leave a rating?",
   "lbl_open_play_store": "Open Play Store",
-  "lbl_open_app_store": "Open App Store",
   // Screen 16 - Online Designs Screen
   "lbl_cv": " CV",
   "lbl_for_you": "For you",
@@ -841,6 +842,8 @@ final Map<String, String> enUs = {
       "Google did not return a sign-in token. Check Google OAuth setup (Web client ID / SHA-1) and try again.",
   "msg_apple_sign_in_failed":
       "Apple sign-in failed. Please try again.",
+  "msg_apple_sign_in_not_ready":
+      "Sign in with Apple could not start. Sign in with an Apple Account in Settings, then try again.",
   "msg_apple_sign_in_unavailable":
       "Sign in with Apple is not available on this device.",
   "msg_social_login_coming_soon":
@@ -1298,6 +1301,16 @@ final Map<String, String> enUs = {
   "msg_print_waiting_for_quotes": "Waiting for shop quotes",
   "msg_print_waiting_for_quotes_body":
       "Shops nearby are reviewing your job. New offers appear here live.",
+  "msg_print_price_after_offer":
+      "The price appears when a shop sends an offer.",
+  "msg_print_chat_after_offer":
+      "You can message a shop after it sends an offer.",
+  "msg_print_chat_waiting_title": "No shop on this order yet",
+  "msg_print_chat_waiting_body":
+      "Nearby shops are reviewing your job. Chat opens when one of them sends an offer.",
+  "msg_print_step_review": "Nearby shops review the job",
+  "msg_print_step_compare": "You compare their prices",
+  "msg_print_step_accept": "Accept one offer to continue",
   "msg_print_offers_count": "{count} offers ready — pick one to continue",
   "lbl_print_message_hint": "Message",
   "lbl_print_attach_file": "Attach file",
@@ -1385,6 +1398,11 @@ final Map<String, String> enUs = {
   "lbl_print_update": "Update",
   "lbl_print_incoming": "Incoming requests",
   "lbl_print_fulfillment": "Pickup or delivery",
+  "lbl_print_tab_size": "Size",
+  "lbl_print_tab_paper": "Paper",
+  "lbl_print_tab_finish": "Finish",
+  "lbl_print_tab_place": "Place",
+  "lbl_next": "Next",
   "lbl_print_lat": "Latitude",
   "lbl_print_lng": "Longitude",
   "lbl_print_dropoff_required": "Add the drop-off address and map pin before choosing a shop.",

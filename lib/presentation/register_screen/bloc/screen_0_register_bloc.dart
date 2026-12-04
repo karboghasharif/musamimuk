@@ -5,6 +5,7 @@ import 'package:equatable/equatable.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../core/app_export.dart';
+import '../../../core/auth/google_sign_in_session.dart';
 import '../../../data/models/login_request.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../notifications/notification_inbox_controller.dart';
@@ -23,10 +24,7 @@ class Screen0RegisterBloc
     AuthRepository? authRepository,
     GoogleSignIn? googleSignIn,
   })  : _authRepository = authRepository ?? AuthRepository(),
-        _googleSignIn = googleSignIn ??
-            GoogleSignIn(
-              scopes: const <String>['email', 'profile', 'openid'],
-            ) {
+        _googleSignIn = googleSignIn ?? GoogleSignIn.instance {
     on<Screen0RegisterInitialEvent>(_onInitialize);
     on<ChangePasswordVisibilityEvent>(_changePasswordVisibility);
     on<ChangeRegisterAccountTypeEvent>(_changeAccountType);
@@ -220,19 +218,25 @@ class Screen0RegisterBloc
       registerError: null,
     ));
     try {
+      if (identical(_googleSignIn, GoogleSignIn.instance)) {
+        await GoogleSignInSession.ensureReady();
+      }
       try {
         await _googleSignIn.signOut();
       } catch (_) {}
 
-      final account = await _googleSignIn.signIn();
-      if (account == null) {
-        emit(state.copyWith(isLoadingGoogle: false));
-        return;
-      }
-
-      final googleAuth = await account.authentication;
-      final idToken = googleAuth.idToken?.trim();
-      final accessToken = googleAuth.accessToken?.trim();
+      final account = await _googleSignIn.authenticate(
+        scopeHint: GoogleSignInSession.scopes,
+      );
+      final idToken = account.authentication.idToken?.trim();
+      String? accessToken;
+      try {
+        final authz = await account.authorizationClient.authorizationForScopes(
+          GoogleSignInSession.scopes,
+        );
+        final token = authz?.accessToken.trim();
+        if (token != null && token.isNotEmpty) accessToken = token;
+      } catch (_) {}
       if ((idToken == null || idToken.isEmpty) &&
           (accessToken == null || accessToken.isEmpty)) {
         emit(state.copyWith(
@@ -267,6 +271,19 @@ class Screen0RegisterBloc
       emit(state.copyWith(
         isLoadingGoogle: false,
         registerError: AppLocalization.translate('msg_google_sign_in_failed'),
+      ));
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        emit(state.copyWith(isLoadingGoogle: false));
+        return;
+      }
+      debugPrint('GoogleSignIn exception: ${e.code} ${e.description}');
+      emit(state.copyWith(
+        isLoadingGoogle: false,
+        registerError: e.code == GoogleSignInExceptionCode.clientConfigurationError ||
+                e.code == GoogleSignInExceptionCode.providerConfigurationError
+            ? AppLocalization.translate('msg_google_sign_in_misconfigured')
+            : AppLocalization.translate('msg_google_sign_in_failed'),
       ));
     } on PlatformException catch (e) {
       debugPrint(

@@ -15,6 +15,21 @@ abstract final class GoogleMapsConfig {
 
   /// iOS kills the app if a GoogleMap platform view is created before
   /// GMSServices.provideAPIKey. Ask the native side before building one.
+  /// Street address for a map pin, using the phone's geocoder.
+  static Future<String?> reverseGeocode(double lat, double lng) async {
+    if (kIsWeb) return null;
+    try {
+      final line = await _mapsChannel.invokeMethod<String>(
+        'reverseGeocode',
+        <String, double>{'lat': lat, 'lng': lng},
+      );
+      final trimmed = line?.trim() ?? '';
+      return trimmed.isEmpty ? null : trimmed;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<bool> canShowNativeMap() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return true;
     try {

@@ -48,9 +48,9 @@ Future<void> saveExportedDesignToGallery(
 
   File? tmp;
   try {
-    var allowed = await Gal.hasAccess(toAlbum: true);
+    var allowed = await Gal.hasPermission(toAlbum: true);
     if (!allowed) {
-      allowed = await Gal.requestAccess(toAlbum: true);
+      allowed = await Gal.requestPermission(toAlbum: true);
     }
     if (!allowed) {
       if (!quietSuccess && context.mounted) {

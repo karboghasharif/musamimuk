@@ -1741,19 +1741,17 @@ class PrintKycReviewCard extends StatelessWidget {
 }
 
 Future<PrintPickedDoc?> pickPrintKycFile(String kind) async {
-  final result = await FilePicker.pickFiles(
+  final file = await FilePicker.pickFile(
     type: FileType.custom,
     allowedExtensions: PrintKyc.allowedExtensions,
-    withData: false,
   );
-  if (result == null || result.files.isEmpty) return null;
-  final file = result.files.first;
+  if (file == null) return null;
   final path = file.path;
   if (path == null || path.isEmpty) {
     showAppToast('msg_print_doc_pick_failed'.tr, type: ToastificationType.error);
     return null;
   }
-  final bytes = file.size > 0 ? file.size : await File(path).length();
+  final bytes = file.lengthSync() ?? await file.length() ?? await File(path).length();
   if (bytes > PrintKyc.maxBytes) {
     showAppToast('msg_print_doc_too_large'.tr, type: ToastificationType.error);
     return null;

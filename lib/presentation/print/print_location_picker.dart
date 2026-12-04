@@ -15,6 +15,9 @@ import 'print_places_service.dart';
 /// Fallback only if GPS is unavailable (Jeddah).
 const LatLng kPrintMapFallback = LatLng(21.5433, 39.1728);
 
+/// Simulator GPS often never returns a high-accuracy fix. Stop waiting.
+const Duration _gpsTimeLimit = Duration(seconds: 8);
+
 class PrintGpsFix {
   const PrintGpsFix(this.lat, this.lng);
 
@@ -54,26 +57,42 @@ Future<PrintGpsFix?> printAcquireGps({bool toastOnSuccess = false}) async {
       );
     return null;
     }
+    Position? lastKnown;
+    try {
+      lastKnown = await Geolocator.getLastKnownPosition();
+    } catch (_) {
+      lastKnown = null;
+    }
     try {
       final pos = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
+          accuracy: LocationAccuracy.medium,
+          timeLimit: _gpsTimeLimit,
         ),
-      );
-    if (toastOnSuccess) {
-      showAppToast(
-        'msg_print_location_set'.tr,
-        type: ToastificationType.success,
-      );
-    }
-    return PrintGpsFix(pos.latitude, pos.longitude);
+      ).timeout(_gpsTimeLimit);
+      if (toastOnSuccess) {
+        showAppToast(
+          'msg_print_location_set'.tr,
+          type: ToastificationType.success,
+        );
+      }
+      return PrintGpsFix(pos.latitude, pos.longitude);
     } catch (_) {
+      if (lastKnown != null) {
+        if (toastOnSuccess) {
+          showAppToast(
+            'msg_print_location_set'.tr,
+            type: ToastificationType.success,
+          );
+        }
+        return PrintGpsFix(lastKnown.latitude, lastKnown.longitude);
+      }
       showAppToast(
         'msg_print_location_failed'.tr,
         type: ToastificationType.error,
       );
-    return null;
-  }
+      return null;
+    }
 }
 
 Future<PrintPlaceLabels?> printReverseGeocode(double lat, double lng) {
@@ -141,9 +160,9 @@ class _PrintLocationPickerState extends State<PrintLocationPicker> {
         unawaited(_fillAddressFromPin(existing, force: true));
         return;
       }
-      if (widget.autoLocate) {
-        unawaited(_locateToCurrent(showToast: false, forceAddress: true));
-      }
+      // The map already shows this pin. Save it before GPS returns so the
+      // latitude field is not left blank while the lookup is in flight.
+      unawaited(_seedPinThenLocate());
     });
   }
 
@@ -260,6 +279,14 @@ class _PrintLocationPickerState extends State<PrintLocationPicker> {
     widget.onChanged?.call();
   }
 
+  Future<void> _seedPinThenLocate() async {
+    if (_latLngFromFields() == null) {
+      await _applyPin(_pin, geocode: false);
+    }
+    if (!mounted || !widget.autoLocate) return;
+    await _locateToCurrent(showToast: false, forceAddress: true);
+  }
+
   Future<void> _locateToCurrent({
     required bool showToast,
     bool forceAddress = true,
@@ -269,7 +296,12 @@ class _PrintLocationPickerState extends State<PrintLocationPicker> {
     final fix = await printAcquireGps(toastOnSuccess: showToast);
     if (!mounted) return;
     if (fix == null) {
-      setState(() => _locating = false);
+      if (widget.latController.text.trim().isEmpty) {
+        await _applyPin(_pin, geocode: true, geocodeForce: forceAddress);
+      } else if (forceAddress) {
+        await _fillAddressFromPin(_pin, force: true);
+      }
+      if (mounted) setState(() => _locating = false);
       return;
     }
     final pin = LatLng(fix.lat, fix.lng);
@@ -455,7 +487,8 @@ class _PrintLocationPickerState extends State<PrintLocationPicker> {
                 ),
                 if (_locating || _geocoding)
                   Positioned.fill(
-                    child: ColoredBox(
+                    child: IgnorePointer(
+                      child: ColoredBox(
                       color: Colors.black.withValues(alpha: 0.35),
                       child: Center(
                         child: Column(
@@ -480,6 +513,7 @@ class _PrintLocationPickerState extends State<PrintLocationPicker> {
                           ],
                         ),
                       ),
+                    ),
                     ),
                   ),
                 Positioned(

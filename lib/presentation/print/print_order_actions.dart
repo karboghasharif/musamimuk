@@ -343,16 +343,16 @@ class PrintQuoteOffersBoard extends StatelessWidget {
             fontWeight: FontWeight.w800,
           ),
         ),
-        SizedBox(height: 4.v),
-        Text(
-          offers.isEmpty
-              ? 'msg_print_waiting_for_quotes'.tr
-              : 'msg_print_offers_count'.tr.replaceAll(
-                  '{count}',
-                  '${offers.length}',
-                ),
-          style: const TextStyle(color: Colors.white70),
-        ),
+        if (offers.isNotEmpty) ...[
+          SizedBox(height: 4.v),
+          Text(
+            'msg_print_offers_count'.tr.replaceAll(
+              '{count}',
+              '${offers.length}',
+            ),
+            style: const TextStyle(color: Colors.white70),
+          ),
+        ],
         SizedBox(height: 12.v),
         if (offers.isEmpty)
           Container(
@@ -362,9 +362,38 @@ class PrintQuoteOffersBoard extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppDs.radiusMd),
               border: Border.all(color: AppDs.atelierHairline(0.14)),
             ),
-            child: Text(
-              'msg_print_waiting_for_quotes_body'.tr,
-              style: const TextStyle(color: AppDs.textOnDarkSecondary),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final step in [
+                  'msg_print_step_review'.tr,
+                  'msg_print_step_compare'.tr,
+                  'msg_print_step_accept'.tr,
+                ])
+                  Padding(
+                    padding: EdgeInsets.only(bottom: 8.v),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.check_circle_outline,
+                          color: AppDs.printGold,
+                          size: 18,
+                        ),
+                        SizedBox(width: 8.h),
+                        Expanded(
+                          child: Text(
+                            step,
+                            style: const TextStyle(
+                              color: AppDs.textOnDarkSecondary,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
           )
         else

@@ -124,7 +124,8 @@ class _CoinStoreBodyState extends State<_CoinStoreBody> {
         },
       );
       if (!mounted) return;
-      if (result == PaywallResult.error) {
+      if (result == PaywallResult.error &&
+          context.read<WalletBloc>().state.packages.isEmpty) {
         showAppToast(
           'msg_coin_paywall_error'.tr,
           type: ToastificationType.error,

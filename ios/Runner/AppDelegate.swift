@@ -1,3 +1,4 @@
+import CoreLocation
 import Flutter
 import GoogleMaps
 import UIKit
@@ -37,9 +38,39 @@ import UserNotifications
     channel.setMethodCallHandler { [weak self] call, result in
       if call.method == "isConfigured" {
         result(self?.mapsConfigured ?? false)
+      } else if call.method == "reverseGeocode" {
+        Self.reverseGeocode(call: call, result: result)
       } else {
         result(FlutterMethodNotImplemented)
       }
+    }
+  }
+
+  /// Device geocoder. The Dart Google key is often empty in local runs, so
+  /// the delivery field cannot use the HTTP Geocoding API.
+  private static func reverseGeocode(call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard let args = call.arguments as? [String: Any],
+          let lat = args["lat"] as? Double,
+          let lng = args["lng"] as? Double else {
+      result(nil)
+      return
+    }
+    let location = CLLocation(latitude: lat, longitude: lng)
+    CLGeocoder().reverseGeocodeLocation(location) { placemarks, _ in
+      let place = placemarks?.first
+      let parts = [
+        place?.name,
+        place?.thoroughfare,
+        place?.subLocality,
+        place?.locality,
+        place?.administrativeArea,
+      ]
+      var seen = Set<String>()
+      let line = parts
+        .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+        .filter { !$0.isEmpty && seen.insert($0).inserted }
+        .joined(separator: ", ")
+      result(line.isEmpty ? nil : line)
     }
   }
 

@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:musamimuk/core/config/revenue_cat_config.dart';
 import 'package:musamimuk/core/utils/pref_utils.dart';
 import 'package:musamimuk/data/models/wallet_models.dart';
 import 'package:musamimuk/data/repositories/wallet_repository.dart';
@@ -127,7 +128,10 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
 
     final packages =
         (result as WalletSuccess<List<WalletPackage>>).data;
-    final skus = packages.map((p) => p.sku).where((s) => s.isNotEmpty).toSet();
+    final skus = packages
+        .map((p) => RevenueCatConfig.storeProductId(p.sku))
+        .where((s) => s.isNotEmpty)
+        .toSet();
 
     var rcLabels = <String, String>{};
     var storeReady = false;
@@ -135,15 +139,15 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
 
     if (_rc.isConfigured) {
       rcLabels = await _rc.coinPriceLabels(skus);
+    }
+    await _iap.ensureInitialized();
+    storeAvailable = _iap.isAvailableSync;
+    if (skus.isNotEmpty) {
+      await _iap.queryProducts(skus);
       storeReady = true;
+    }
+    if (_rc.isConfigured && !storeAvailable) {
       storeAvailable = true;
-    } else {
-      await _iap.ensureInitialized();
-      if (skus.isNotEmpty) {
-        await _iap.queryProducts(skus);
-      }
-      storeReady = true;
-      storeAvailable = _iap.isAvailableSync;
     }
 
     emit(
@@ -229,12 +233,25 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
       ),
     );
 
+    final storeSku = RevenueCatConfig.storeProductId(event.package.sku);
     if (_rc.isConfigured) {
-      await _buyViaRevenueCat(event.package, emit);
-      return;
+      final purchased = await _buyViaRevenueCat(event.package, storeSku, emit);
+      if (purchased) return;
     }
 
-    final outcome = await _iap.buyConsumable(event.package);
+    final storePackage = storeSku == event.package.sku
+        ? event.package
+        : WalletPackage(
+            sku: storeSku,
+            title: event.package.title,
+            coins: event.package.coins,
+            bonusCoins: event.package.bonusCoins,
+            totalCoins: event.package.totalCoins,
+            priceMicros: event.package.priceMicros,
+            currency: event.package.currency,
+            platform: event.package.platform,
+          );
+    final outcome = await _iap.buyConsumable(storePackage);
     if (outcome.canceled) {
       emit(
         state.copyWith(
@@ -274,11 +291,14 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
     );
   }
 
-  Future<void> _buyViaRevenueCat(
+  /// True when RevenueCat finished the purchase (success or cancel).
+  /// False lets the caller open the native store sheet instead.
+  Future<bool> _buyViaRevenueCat(
     WalletPackage package,
+    String storeSku,
     Emitter<WalletState> emit,
   ) async {
-    final purchase = await _rc.purchaseCoinProduct(package.sku);
+    final purchase = await _rc.purchaseCoinProduct(storeSku);
     if (purchase.canceled) {
       emit(
         state.copyWith(
@@ -286,19 +306,10 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
           clearPurchasingSku: true,
         ),
       );
-      return;
+      return true;
     }
     if (!purchase.ok) {
-      emit(
-        state.copyWith(
-          isPurchasing: false,
-          clearPurchasingSku: true,
-          errorMessage: purchase.message.isNotEmpty
-              ? purchase.message
-              : 'Purchase could not be completed.',
-        ),
-      );
-      return;
+      return false;
     }
 
     final txnId = purchase.storeTransaction?.transactionIdentifier.trim() ?? '';
@@ -310,7 +321,7 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
           errorMessage: 'Missing store transaction id. Please try again.',
         ),
       );
-      return;
+      return true;
     }
 
     await _creditRevenueCatPurchase(
@@ -318,6 +329,7 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
       storeTransactionId: txnId,
       emit: emit,
     );
+    return true;
   }
 
   Future<void> _onCreditRevenueCatPurchase(

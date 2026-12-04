@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.18+43
+version: 1.0.19+44
 
 environment:
   sdk: ^3.14.0
@@ -36,77 +36,77 @@ dependencies:
   
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
-  pro_image_editor: ^14.26.0
+  cupertino_icons: ^2.0.0
+  pro_image_editor: ^14.30.3
     # path: ./pro_image_editor-stable 2
   # Required by CropRotateEditorInitConfigs.theme (PIE 14.x uses material_ui ThemeData).
-  material_ui: ^1.1.1
+  material_ui: ^1.12.0
   
   # State Management
-  flutter_bloc: ^8.1.6
-  equatable: ^2.0.5
+  flutter_bloc: ^9.1.2
+  equatable: ^3.0.0
 
   # Network & Storage
-  connectivity_plus: ^6.0.5
-  shared_preferences: ^2.2.3
-  dio: ^5.7.0
-  path_provider: ^2.1.5
-  share_plus: ^10.1.4
-  gal: ^2.3.2
+  connectivity_plus: ^7.3.1
+  shared_preferences: ^2.5.6
+  dio: ^5.11.1
+  path_provider: ^2.1.6
+  share_plus: ^13.3.1
+  gal: ^3.0.1
 
   # Image Processing
-  image: ^4.4.0
-  pdf: ^3.11.1
+  image: ^4.13.1
+  pdf: ^3.13.1
   # Date & Time
-  intl: ^0.20.2
+  intl: ^0.20.3
 
   # UI Components
-  pin_code_fields: ^8.0.0
+  pin_code_fields: ^10.1.2
   flutter_staggered_grid_view: ^0.7.0
   staggered_grid_view_flutter: ^0.0.4
-  qr_flutter: ^4.0.0
+  qr_flutter: ^4.1.0
 
   # Image Handling
-  image_picker: ^1.1.2
-  file_picker: ^11.0.3
+  image_picker: ^1.2.4
+  file_picker: ^13.4.1
   # pro_image_editor: ^1.0.0
-  cached_network_image: ^3.3.1
-  flutter_cache_manager: ^3.4.1
-  flutter_svg: ^2.0.10+1
+  cached_network_image: ^4.1.1
+  flutter_cache_manager: ^3.5.0
+  flutter_svg: ^2.5.1
 
   # Utilities
-  sms_autofill: ^2.3.0
-  url_launcher: ^6.3.1
+  sms_autofill: ^2.6.1
+  url_launcher: ^6.3.3
   flutter_colorpicker: ^1.1.0
   arabic_font: ^0.0.9
-  google_fonts: ^8.0.2
-  toastification: ^3.2.0
-  speech_to_text: ^7.0.0
-  google_sign_in: ^6.2.2
-  sign_in_with_apple: ^6.1.4
-  flutter_facebook_auth: ^7.1.1
-  flutter_expandable_fab: ^2.5.2
-  flutter_secure_storage: ^10.3.1
-  app_links: ^7.2.1
-  in_app_purchase: ^3.2.1
-  package_info_plus: ^8.3.0
-  lottie: ^3.3.1
+  google_fonts: ^9.0.0
+  toastification: ^3.2.2
+  speech_to_text: ^7.5.0
+  google_sign_in: ^7.2.0
+  sign_in_with_apple: ^8.2.0
+  flutter_facebook_auth: ^7.3.3
+  flutter_expandable_fab: ^3.0.0
+  flutter_secure_storage: ^11.2.0
+  app_links: ^7.2.2
+  in_app_purchase: ^3.3.1
+  package_info_plus: ^10.2.2
+  lottie: ^3.8.2
   dart_pusher_channels: ^1.3.1
-  purchases_flutter: ^10.18.1
-  purchases_ui_flutter: ^10.18.1
-  firebase_core: ^5.1.0
-  firebase_messaging: ^17.0.1
-  flutter_local_notifications: ^22.3.3
-  timezone: ^0.11.0
-  audioplayers: ^6.5.0
-  geolocator: ^14.0.2
-  google_maps_flutter: ^2.14.0
-  flutter_stripe: ^14.2.0
+  purchases_flutter: ^12.1.0
+  purchases_ui_flutter: ^12.1.0
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
+  flutter_local_notifications: ^23.0.4
+  timezone: ^0.11.2
+  audioplayers: ^6.8.1
+  geolocator: ^14.1.2
+  google_maps_flutter: ^2.20.0
+  flutter_stripe: ^15.0.0
 dependency_overrides:
   # Fix screenshot package compatibility with Flutter SDK
   screenshot: ^3.0.0
   # Fix vibration package - upgrade to version that supports Flutter v2 embedding
-  vibration: ^3.1.5
+  vibration: ^3.2.1
 
 dev_dependencies:
   flutter_test:
@@ -114,7 +114,7 @@ dev_dependencies:
   # Do not add integration_test here: Flutter still registers it in the
   # Android release GeneratedPluginRegistrant, which breaks bundleRelease CI.
   # For local device IT runs: temporarily add `integration_test: sdk: flutter`.
-  bloc_test: ^9.1.7
+  bloc_test: ^10.0.1
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is

@@ -170,19 +170,15 @@ class UserFontLibrary extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final result = await FilePicker.pickFiles(
+      final picked = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: const ['ttf', 'otf'],
-        withData: true,
-        allowMultiple: false,
       );
-      if (result == null || result.files.isEmpty) {
+      if (picked == null) {
         _importing = false;
         notifyListeners();
         return UserFontImportCancelled();
       }
-
-      final picked = result.files.first;
       final ext = (picked.extension ?? '').toLowerCase();
       if (ext != 'ttf' && ext != 'otf') {
         _importing = false;
@@ -191,9 +187,13 @@ class UserFontLibrary extends ChangeNotifier {
         return UserFontImportFailure(_error!);
       }
 
-      Uint8List? bytes = picked.bytes;
-      if ((bytes == null || bytes.isEmpty) && picked.path != null) {
-        bytes = await File(picked.path!).readAsBytes();
+      Uint8List? bytes;
+      try {
+        bytes = await picked.readAsBytes();
+      } catch (_) {
+        if (picked.path != null) {
+          bytes = await File(picked.path!).readAsBytes();
+        }
       }
       if (bytes == null || bytes.isEmpty) {
         _importing = false;

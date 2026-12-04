@@ -212,6 +212,7 @@
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 				44EAB43F89C1AA5D769BC775 /* [CP] Copy Pods Resources */,
 				0A90C8EFC945AEDC8BC59A39 /* [CP] Embed Pods Frameworks */,
+				B7E4A91C2D6F4E8A91C0E1A6 /* Sign Simulator Entitlements */,
 			);
 			buildRules = (
 			);
@@ -302,6 +303,22 @@
 			shellPath = /bin/sh;
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Runner/Pods-Runner-frameworks.sh\"\n";
 			showEnvVarsInLog = 0;
+		};
+		B7E4A91C2D6F4E8A91C0E1A6 /* Sign Simulator Entitlements */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/$(CODE_SIGN_ENTITLEMENTS)",
+			);
+			name = "Sign Simulator Entitlements";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"$PLATFORM_NAME\" = \"iphonesimulator\" ] && [ -n \"$CODE_SIGN_ENTITLEMENTS\" ]; then\n  codesign --force --sign - --entitlements \"${SRCROOT}/${CODE_SIGN_ENTITLEMENTS}\" --generate-entitlement-der \"${TARGET_BUILD_DIR}/${WRAPPER_NAME}\"\nfi\n";
 		};
 		3B06AD1E1E4923F5004D2608 /* Thin Binary */ = {
 			isa = PBXShellScriptBuildPhase;

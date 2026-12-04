@@ -29,6 +29,7 @@ class IapPurchaseService {
   StreamSubscription<List<PurchaseDetails>>? _subscription;
   final Map<String, ProductDetails> _productsById = {};
   Completer<IapPurchaseOutcome>? _pendingPurchase;
+  bool _finishWithoutWalletCredit = false;
 
   bool get isAvailableSync => _available;
   bool _available = false;
@@ -116,6 +117,56 @@ class IapPurchaseService {
     );
   }
 
+  /// App Store subscription / lifetime purchase. Completes in StoreKit
+  /// without crediting the coin wallet.
+  Future<IapPurchaseOutcome> buySubscription(String productId) async {
+    await ensureInitialized();
+    if (!_available) {
+      return IapPurchaseOutcome.failure(
+        'In-app purchases are not available on this device.',
+      );
+    }
+    if (_pendingPurchase != null && !_pendingPurchase!.isCompleted) {
+      return IapPurchaseOutcome.failure(
+        'Another purchase is already in progress.',
+      );
+    }
+
+    var product = _productsById[productId];
+    product ??= (await queryProducts({productId}))[productId];
+    if (product == null) {
+      return IapPurchaseOutcome.failure(
+        'This plan is not available in the App Store yet.',
+      );
+    }
+
+    final completer = Completer<IapPurchaseOutcome>();
+    _pendingPurchase = completer;
+    _finishWithoutWalletCredit = true;
+
+    final started = await _iap.buyNonConsumable(
+      purchaseParam: PurchaseParam(productDetails: product),
+    );
+    if (!started) {
+      _pendingPurchase = null;
+      _finishWithoutWalletCredit = false;
+      return IapPurchaseOutcome.failure(
+        'Could not start the store purchase.',
+      );
+    }
+
+    return completer.future.timeout(
+      const Duration(minutes: 5),
+      onTimeout: () {
+        _pendingPurchase = null;
+        _finishWithoutWalletCredit = false;
+        return IapPurchaseOutcome.failure(
+          'Purchase timed out. If you were charged, restore purchases.',
+        );
+      },
+    );
+  }
+
   /// Re-attempt verify for a purchase that was paid but not yet completed.
   Future<IapPurchaseOutcome> verifyAndComplete(PurchaseDetails details) async {
     return _verifyThenComplete(details);
@@ -151,6 +202,16 @@ class IapPurchaseService {
         return;
       case PurchaseStatus.purchased:
       case PurchaseStatus.restored:
+        if (_finishWithoutWalletCredit) {
+          _finishWithoutWalletCredit = false;
+          await _safeComplete(details);
+          _completePending(
+            IapPurchaseOutcome.success(
+              message: 'Purchase completed.',
+            ),
+          );
+          return;
+        }
         final outcome = await _verifyThenComplete(details);
         _completePending(outcome);
         return;
@@ -234,7 +295,7 @@ class IapPurchaseOutcome {
   });
 
   factory IapPurchaseOutcome.success({
-    required WalletBalance wallet,
+    WalletBalance? wallet,
     bool alreadyCredited = false,
     String? message,
   }) {

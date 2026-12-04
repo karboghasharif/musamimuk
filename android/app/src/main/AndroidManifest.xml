@@ -106,6 +106,12 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@mipmap/ic_launcher" />
+        <!-- Facebook SDK auto-starts from a placeholder app id and kills the
+             process before the first screen. Login is not wired up yet. -->
+        <provider
+            android:name="com.facebook.internal.FacebookInitProvider"
+            android:authorities="${applicationId}.FacebookInitProvider"
+            tools:node="remove" />
         <!-- Facebook Login (flutter_facebook_auth) -->
         <meta-data
             android:name="com.facebook.sdk.ApplicationId"

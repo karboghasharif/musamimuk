@@ -40,6 +40,21 @@ class RevenueCatConfig {
 
   static const Set<String> coinProductIds = {coinSku50, coinSku120, coinSku500};
 
+  /// App Store product ids. Play subscriptions append `:basePlanId`.
+  static const Set<String> iosSubscriptionProductIds = {
+    productLifetime,
+    'pro_yearly',
+    'pro_monthly',
+  };
+
+  /// Store product id for the current platform.
+  static String storeProductId(String productId) {
+    if (kIsWeb || !Platform.isIOS) return productId;
+    final separator = productId.indexOf(':');
+    if (separator <= 0) return productId;
+    return productId.substring(0, separator);
+  }
+
   /// Optional Offering identifier for coin packs (falls back to searching all offerings).
   static const String coinsOfferingId = 'coins';
 

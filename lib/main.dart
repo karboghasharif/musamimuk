@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -29,19 +31,6 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   Logger.init(kReleaseMode ? LogMode.live : LogMode.debug);
 
-  // Firebase + FCM (Android / iOS). Skip on unsupported platforms.
-  if (!kIsWeb) {
-    try {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-      await PushNotificationService.instance.initialize();
-    } catch (e, st) {
-      debugPrint('Firebase / FCM init failed: $e\n$st');
-    }
-  }
-
-  await AppDeepLinkService.instance.init();
   const startupBackground = Color(0xFF252A30);
   await Future.wait([
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
@@ -61,48 +50,9 @@ Future<void> main() async {
   final prefs = PrefUtils();
   if (!prefs.getRememberSession()) {
     await prefs.clearAuth();
-  } else if (prefs.isLoggedIn() && !prefs.isGuestAccount()) {
-    final sessionRes = await AuthRepository().refreshSession();
-    if (sessionRes is ProfileSuccess) {
-      await prefs.setUserSession(sessionRes.user.toJson());
-    } else if (!prefs.isLoggedIn()) {
-      // Session refresh failed and auth was cleared — splash routes to Login.
-    } else if (sessionRes is ProfileFailure) {
-      // Network or other non-expiry failure: keep cached session for offline use.
-    }
-  }
-
-  // RevenueCat: configure once; identify known users so Pro travels with the account.
-  String? rcAppUserId;
-  if (prefs.isLoggedIn() && !prefs.isGuestAccount()) {
-    final sessionMap = prefs.getUserSession();
-    if (sessionMap != null) {
-      final id = UserSession.fromJson(sessionMap).id;
-      if (id > 0) rcAppUserId = id.toString();
-    }
-  }
-  await RevenueCatService.instance.configure(appUserId: rcAppUserId);
-  if (rcAppUserId != null) {
-    // ignore: unawaited_futures
-    syncRevenueCatAfterAuth();
-    // ignore: unawaited_futures
-    syncPushTokenAfterAuth();
-  }
-  syncPrintOpenOrdersAfterAuth();
-  if (prefs.isLoggedIn() && !prefs.isGuestAccount()) {
-    NotificationInboxController.instance.start();
   }
 
   appLocaleNotifier.syncFromPrefs();
-  // Warm custom font catalog in the background (text editor uses it as primary).
-  if (prefs.isLoggedIn()) {
-    // ignore: unawaited_futures
-    CustomFontLibrary.instance.ensureLoaded();
-  }
-  // Re-register user-imported fonts so designs reopen with the correct family.
-  // ignore: unawaited_futures
-  UserFontLibrary.instance.ensureLoaded();
-  // Route guest 403s (account-only actions) to the upgrade prompt.
   SessionManager.instance.guestForbiddenHandler = (message) =>
       showGuestUpgradePrompt(message);
   SessionManager.instance.insufficientCoinsHandler = (info) =>
@@ -111,10 +61,81 @@ Future<void> main() async {
     syncWalletAfterAuth(forceReset: true);
     syncPrintOpenOrdersAfterAuth(forceStop: true);
     NotificationInboxController.instance.stop();
-    // ignore: unawaited_futures
-    syncRevenueCatAfterAuth(forceAnonymous: true);
+    unawaited(syncRevenueCatAfterAuth(forceAnonymous: true));
   };
+
+  // Paint the first screen before any SDK that needs an Activity or the network.
+  // Play review devices were staying on the native splash because notification
+  // permission and RevenueCat ran before runApp and never returned.
   runApp(const MyApp());
+  unawaited(_bootServices());
+}
+
+Future<void> _bootServices() async {
+  await Future<void>.delayed(const Duration(milliseconds: 300));
+
+  if (!kIsWeb) {
+    try {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      ).timeout(const Duration(seconds: 8));
+      await PushNotificationService.instance
+          .initialize()
+          .timeout(const Duration(seconds: 8));
+    } catch (e, st) {
+      debugPrint('Firebase / FCM init failed: $e\n$st');
+    }
+  }
+
+  try {
+    await AppDeepLinkService.instance
+        .init()
+        .timeout(const Duration(seconds: 5));
+  } catch (e, st) {
+    debugPrint('Deep link init failed: $e\n$st');
+  }
+
+  final prefs = PrefUtils();
+  if (prefs.isLoggedIn() && !prefs.isGuestAccount()) {
+    try {
+      final sessionRes = await AuthRepository()
+          .refreshSession()
+          .timeout(const Duration(seconds: 12));
+      if (sessionRes is ProfileSuccess) {
+        await prefs.setUserSession(sessionRes.user.toJson());
+      }
+    } catch (e, st) {
+      debugPrint('Session refresh skipped: $e\n$st');
+    }
+  }
+
+  String? rcAppUserId;
+  if (prefs.isLoggedIn() && !prefs.isGuestAccount()) {
+    final sessionMap = prefs.getUserSession();
+    if (sessionMap != null) {
+      final id = UserSession.fromJson(sessionMap).id;
+      if (id > 0) rcAppUserId = id.toString();
+    }
+  }
+  try {
+    await RevenueCatService.instance
+        .configure(appUserId: rcAppUserId)
+        .timeout(const Duration(seconds: 8));
+  } catch (e, st) {
+    debugPrint('RevenueCat configure skipped: $e\n$st');
+  }
+  if (rcAppUserId != null) {
+    unawaited(syncRevenueCatAfterAuth());
+    unawaited(syncPushTokenAfterAuth());
+  }
+  syncPrintOpenOrdersAfterAuth();
+  if (prefs.isLoggedIn() && !prefs.isGuestAccount()) {
+    NotificationInboxController.instance.start();
+  }
+  if (prefs.isLoggedIn()) {
+    unawaited(CustomFontLibrary.instance.ensureLoaded());
+  }
+  unawaited(UserFontLibrary.instance.ensureLoaded());
 }
 
 /// [ListenableBuilder] wraps only [MaterialApp] so locale changes rebuild

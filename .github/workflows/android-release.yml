@@ -111,7 +111,11 @@ jobs:
               root_path = (pathlib.Path(".dart_tool") / root).resolve()
           path = root_path / "android" / "build.gradle"
           if not path.is_file():
-              raise SystemExit(f"file_picker android/build.gradle not found: {path}")
+              print(
+                  "file_picker has no android/build.gradle; "
+                  "Android code lives in android_file_picker. Skipping patch."
+              )
+              raise SystemExit(0)
           text = path.read_text()
           text2 = re.sub(
               r"if\s*\(\s*!isAgp9OrAbove\s*\)\s*\{\s*apply plugin:\s*'org\.jetbrains\.kotlin\.android'\s*\}",

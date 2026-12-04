@@ -408,6 +408,8 @@ final Map<String, String> arSa = {
   "lbl_update_build_hint": "الإصدار المثبّت {current} · المطلوب {required}",
   "msg_update_store_unavailable":
       "تعذر فتح المتجر. يرجى تحديث مصمّمك من Google Play.",
+  "msg_update_store_unavailable_ios":
+      "تعذر فتح المتجر. يرجى تحديث مصمّمك من App Store.",
   "lbl_keyboard_letters": "الحروف",
   "lbl_keyboard_space": "مسافة",
   "lbl_pixels": "بكسل",
@@ -636,7 +638,6 @@ final Map<String, String> arSa = {
   "msg_rate_app_dialog_body":
       "هل تود فتح مصممك على متجر Google Play لترك تقييم؟",
   "lbl_open_play_store": "فتح متجر Play",
-  "lbl_open_app_store": "فتح متجر App Store",
   "lbl_cv": " سيرة",
   "lbl_for_you": "لك",
   "lbl_islamic2": "إسلامي ",
@@ -797,6 +798,7 @@ final Map<String, String> arSa = {
   "msg_google_sign_in_misconfigured": "تسجيل الدخول عبر Google غير مُعدّ لهذا البناء. أضف عميل OAuth حقيقيًا (وSHA-1 لأندرويد) ثم أعد البناء.",
   "msg_google_sign_in_no_token": "لم يُرجع Google رمز تسجيل الدخول. تحقق من إعداد OAuth (معرّف عميل الويب / SHA-1) وحاول مرة أخرى.",
   "msg_apple_sign_in_failed": "فشل تسجيل الدخول عبر Apple. حاول مرة أخرى.",
+  "msg_apple_sign_in_not_ready": "تعذر بدء تسجيل الدخول عبر Apple. سجّل الدخول بحساب Apple من الإعدادات ثم حاول مرة أخرى.",
   "msg_apple_sign_in_unavailable":
       "تسجيل الدخول عبر Apple غير متاح على هذا الجهاز.",
   "msg_social_login_coming_soon": "تسجيل الدخول عبر الشبكات الاجتماعية سيُتاح لاحقاً. استخدم البريد وكلمة المرور الآن.",
@@ -1248,6 +1250,14 @@ final Map<String, String> arSa = {
   "msg_print_broadcast_sent":
       "تم إرسال الطلب. يمكن للمطابع القريبة إرسال عروضك الآن.",
   "msg_print_waiting_for_quotes": "بانتظار عروض المطابع",
+  "msg_print_price_after_offer": "يظهر السعر عندما ترسل مطبعة عرضها.",
+  "msg_print_chat_after_offer": "يمكنك مراسلة المطبعة بعد أن ترسل عرضها.",
+  "msg_print_chat_waiting_title": "لا توجد مطبعة على هذا الطلب بعد",
+  "msg_print_chat_waiting_body":
+      "المطابع القريبة تراجع طلبك. تفتح المحادثة عندما ترسل إحداها عرضاً.",
+  "msg_print_step_review": "المطابع القريبة تراجع الطلب",
+  "msg_print_step_compare": "تقارن الأسعار",
+  "msg_print_step_accept": "اقبل عرضاً واحداً للمتابعة",
   "msg_print_waiting_for_quotes_body":
       "المطابع القريبة تراجع طلبك. تظهر العروض هنا مباشرة.",
   "msg_print_offers_count": "{count} عروض جاهزة — اختر واحداً للمتابعة",
@@ -1332,6 +1342,11 @@ final Map<String, String> arSa = {
   "lbl_print_update": "تحديث",
   "lbl_print_incoming": "الطلبات الواردة",
   "lbl_print_fulfillment": "استلام أو توصيل",
+  "lbl_print_tab_size": "المقاس",
+  "lbl_print_tab_paper": "الورق",
+  "lbl_print_tab_finish": "التشطيب",
+  "lbl_print_tab_place": "الموقع",
+  "lbl_next": "التالي",
   "lbl_print_lat": "خط العرض",
   "lbl_print_lng": "خط الطول",
   "lbl_print_dropoff_required": "أضف عنوان التسليم والموقع قبل اختيار المطبعة.",

@@ -41,9 +41,9 @@ Future<bool> saveRasterToGalleryAndOpen(
 
   File? tmp;
   try {
-    var allowed = await Gal.hasAccess(toAlbum: true);
+    var allowed = await Gal.hasPermission(toAlbum: true);
     if (!allowed) {
-      allowed = await Gal.requestAccess(toAlbum: true);
+      allowed = await Gal.requestPermission(toAlbum: true);
     }
     if (!allowed) {
       if (context.mounted) {

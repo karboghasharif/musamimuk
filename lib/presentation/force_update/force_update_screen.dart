@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -16,20 +17,25 @@ class ForceUpdateScreen extends StatelessWidget {
 
   final AppVersionGateDecision decision;
 
+  String get _storeUnavailableMessage =>
+      (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS)
+          ? 'msg_update_store_unavailable_ios'.tr
+          : 'msg_update_store_unavailable'.tr;
+
   Future<void> _openStore(BuildContext context) async {
     final raw = decision.storeUrl.trim();
     if (raw.isEmpty) {
-      showAppToast('msg_update_store_unavailable'.tr);
+      showAppToast(_storeUnavailableMessage);
       return;
     }
     final uri = Uri.tryParse(raw);
     if (uri == null) {
-      showAppToast('msg_update_store_unavailable'.tr);
+      showAppToast(_storeUnavailableMessage);
       return;
     }
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
-      showAppToast('msg_update_store_unavailable'.tr);
+      showAppToast(_storeUnavailableMessage);
     }
   }
 

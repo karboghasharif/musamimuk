@@ -7,6 +7,7 @@ import '../../core/utils/app_toast.dart';
 import '../../data/models/print_models.dart';
 import '../../data/repositories/print_repository.dart';
 import 'print_location_picker.dart';
+import 'print_places_service.dart';
 import 'print_ui.dart';
 
 class PrintSettingsScreen extends StatefulWidget {
@@ -24,7 +25,9 @@ class PrintSettingsScreen extends StatefulWidget {
   State<PrintSettingsScreen> createState() => _PrintSettingsScreenState();
 }
 
-class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
+class _PrintSettingsScreenState extends State<PrintSettingsScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs;
   static const _sizes = [
     ('business_card', 3.5, 2.0),
     ('a5', 148.0, 210.0),
@@ -62,7 +65,20 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
   bool _busy = false;
 
   @override
+  void initState() {
+    super.initState();
+    _tabs = TabController(length: 4, vsync: this);
+    _tabs.addListener(_onTabChanged);
+  }
+
+  void _onTabChanged() {
+    if (_tabs.indexIsChanging || !mounted) return;
+    setState(() {});
+  }
+
+  @override
   void dispose() {
+    _tabs.dispose();
     _customW.dispose();
     _customH.dispose();
     _notes.dispose();
@@ -110,6 +126,7 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
       final w = int.tryParse(_customW.text.trim());
       final h = int.tryParse(_customH.text.trim());
       if (w == null || h == null || w <= 0 || h <= 0) {
+        _openTab(0);
         showAppToast(
           'msg_print_custom_size_required'.tr,
           type: ToastificationType.error,
@@ -119,6 +136,7 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
     }
     final notes = _notes.text.trim();
     if (_finishing.contains('custom') && notes.isEmpty) {
+      _openTab(2);
       showAppToast(
         'msg_print_custom_notes_required'.tr,
         type: ToastificationType.error,
@@ -159,6 +177,7 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
       final lat = double.tryParse(_dropLat.text.trim());
       final lng = double.tryParse(_dropLng.text.trim());
       if (lat == null || lng == null) {
+        _openTab(3);
         showAppToast(
           'msg_print_broadcast_pin_required'.tr,
           type: ToastificationType.error,
@@ -166,6 +185,7 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
         return;
       }
       if (_fulfillment == 'delivery' && _dropoff.text.trim().isEmpty) {
+        _openTab(3);
         showAppToast(
           'lbl_print_dropoff_required'.tr,
           type: ToastificationType.error,
@@ -213,6 +233,7 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
         final lat = double.tryParse(_dropLat.text.trim());
         final lng = double.tryParse(_dropLng.text.trim());
         if (_dropoff.text.trim().isEmpty || lat == null || lng == null) {
+          _openTab(3);
           showAppToast(
             'lbl_print_dropoff_required'.tr,
             type: ToastificationType.error,
@@ -238,19 +259,131 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
     }
   }
 
+  Future<void> _fillDeliveryAddressFromPin() async {
+    final lat = double.tryParse(_dropLat.text.trim());
+    final lng = double.tryParse(_dropLng.text.trim());
+    if (lat == null || lng == null) return;
+    final labels = await PrintPlacesService().reverseGeocode(lat, lng);
+    if (!mounted || _fulfillment != 'delivery') return;
+    final address = labels?.address.trim() ?? '';
+    if (address.isEmpty) return;
+    _dropoff.text = address;
+    setState(() {});
+  }
+
+  void _openTab(int index) {
+    if (_tabs.index == index) return;
+    _tabs.animateTo(index);
+  }
+
+  Widget _page(List<Widget> children) {
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        AppDs.space4.h,
+        AppDs.space4.v,
+        AppDs.space4.h,
+        AppDs.space4.v,
+      ),
+      children: children,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return PrintScaffold(
       title: 'lbl_print_settings'.tr,
-      body: ListView(
+      body: Column(
+        children: [
+          TabBar(
+            controller: _tabs,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            indicatorColor: AppDs.printGold,
+            labelColor: AppDs.printGold,
+            unselectedLabelColor: Colors.white70,
+            tabs: [
+              Tab(text: 'lbl_print_tab_size'.tr),
+              Tab(text: 'lbl_print_tab_paper'.tr),
+              Tab(text: 'lbl_print_tab_finish'.tr),
+              Tab(text: 'lbl_print_tab_place'.tr),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabs,
+              children: [
+                _KeptTab(child: _sizeTab(theme)),
+                _KeptTab(child: _paperTab(theme)),
+                _KeptTab(child: _finishTab(theme)),
+                _KeptTab(child: _placeTab(theme)),
+              ],
+            ),
+          ),
+        ],
+      ),
+      bottom: _tabs.index >= 3 ? _submitBar(theme) : _nextBar(),
+    );
+  }
+
+  Widget _nextBar() {
+    return SafeArea(
+      child: Padding(
         padding: EdgeInsets.fromLTRB(
           AppDs.space4.h,
-          AppDs.space4.v,
+          AppDs.space2.v,
           AppDs.space4.h,
-          AppDs.space12.v,
+          AppDs.space3.v,
         ),
-        children: [
+        child: PrintGoldButton(
+          label: 'lbl_next'.tr,
+          onPressed: () => _openTab(_tabs.index + 1),
+        ),
+      ),
+    );
+  }
+
+  Widget _submitBar(ThemeData theme) {
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppDs.space4.h,
+          AppDs.space2.v,
+          AppDs.space4.h,
+          AppDs.space3.v,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _summaryLine,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.caption(theme).copyWith(
+                color: AppDs.textOnDarkSecondary,
+              ),
+            ),
+            SizedBox(height: AppDs.space2.v),
+            PrintGoldButton(
+              label: 'lbl_print_broadcast_request'.tr,
+              loading: _busy,
+              onPressed: _broadcast,
+            ),
+            SizedBox(height: AppDs.space2.v),
+            PrintGhostButton(
+              label: 'lbl_print_find_shops'.tr,
+              icon: Icons.storefront_outlined,
+              onPressed: _busy ? null : _pickShop,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sizeTab(ThemeData theme) {
+    return _page([
           Text(
             'msg_print_settings_intro'.tr,
             style: AppTypography.secondary(theme).copyWith(
@@ -319,7 +452,11 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
               onChanged: (v) => setState(() => _quantity = v),
             ),
           ),
-          SizedBox(height: AppDs.space6.v),
+    ]);
+  }
+
+  Widget _paperTab(ThemeData theme) {
+    return _page([
           PrintTicketSection(
             title: 'lbl_print_paper'.tr,
             hint: 'msg_print_paper_hint'.tr,
@@ -411,7 +548,11 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
               ],
             ),
           ),
-          SizedBox(height: AppDs.space6.v),
+    ]);
+  }
+
+  Widget _finishTab(ThemeData theme) {
+    return _page([
           PrintTicketSection(
             title: 'lbl_print_finishing'.tr,
             hint: 'msg_print_finishing_hint'.tr,
@@ -454,7 +595,11 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
               ),
             ),
           ),
-          SizedBox(height: AppDs.space6.v),
+    ]);
+  }
+
+  Widget _placeTab(ThemeData theme) {
+    return _page([
           PrintTicketSection(
             title: 'lbl_print_fulfillment'.tr,
             child: Column(
@@ -479,7 +624,10 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
                         title: 'lbl_print_deliver_to_me'.tr,
                         subtitle: 'msg_print_fulfillment_delivery_hint'.tr,
                         selected: _fulfillment == 'delivery',
-                        onTap: () => setState(() => _fulfillment = 'delivery'),
+                        onTap: () {
+                          setState(() => _fulfillment = 'delivery');
+                          _fillDeliveryAddressFromPin();
+                        },
                       ),
                     ),
                   ],
@@ -494,6 +642,21 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
                     height: 1.35,
                   ),
                 ),
+                if (_fulfillment == 'delivery') ...[
+                  SizedBox(height: AppDs.space3.v),
+                  TextField(
+                    controller: _dropoff,
+                    minLines: 2,
+                    maxLines: 3,
+                    style: const TextStyle(color: AppDs.textOnDarkPrimary),
+                    decoration: _field('lbl_print_delivery_address'.tr).copyWith(
+                      prefixIcon: const Icon(
+                        Icons.home_outlined,
+                        color: AppDs.atelierBrass,
+                      ),
+                    ),
+                  ),
+                ],
                 SizedBox(height: AppDs.space3.v),
                 PrintLocationPicker(
                   latController: _dropLat,
@@ -502,57 +665,30 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
                   autoLocate: true,
                   onChanged: () => setState(() {}),
                 ),
-                if (_fulfillment == 'delivery') ...[
-                  SizedBox(height: AppDs.space3.v),
-                  TextField(
-                    controller: _dropoff,
-                    minLines: 2,
-                    maxLines: 3,
-                    style: const TextStyle(color: AppDs.textOnDarkPrimary),
-                    decoration: _field('lbl_print_delivery_address'.tr),
-                  ),
-                ],
               ],
             ),
           ),
-        ],
-      ),
-      bottom: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppDs.space4.h,
-            AppDs.space2.v,
-            AppDs.space4.h,
-            AppDs.space3.v,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                _summaryLine,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.caption(theme).copyWith(
-                  color: AppDs.textOnDarkSecondary,
-                ),
-              ),
-              SizedBox(height: AppDs.space2.v),
-              PrintGoldButton(
-                label: 'lbl_print_broadcast_request'.tr,
-                loading: _busy,
-                onPressed: _broadcast,
-              ),
-              SizedBox(height: AppDs.space2.v),
-              PrintGhostButton(
-                label: 'lbl_print_find_shops'.tr,
-                icon: Icons.storefront_outlined,
-                onPressed: _busy ? null : _pickShop,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    ]);
+  }
+}
+
+class _KeptTab extends StatefulWidget {
+  const _KeptTab({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeptTab> createState() => _KeptTabState();
+}
+
+class _KeptTabState extends State<_KeptTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

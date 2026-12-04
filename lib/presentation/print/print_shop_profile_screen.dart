@@ -177,20 +177,28 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
       final spec = PrintSpec.fromJson(specMap.cast<String, dynamic>());
       final sizeKey = 'lbl_print_size_${spec.sizeId}';
       final sizeLabel = sizeKey.tr == sizeKey ? spec.sizeId : sizeKey.tr;
-      lines.add('${'lbl_print_size'.tr}: $sizeLabel');
-      lines.add('${'lbl_print_quantity'.tr}: ${spec.quantity}');
-      lines.add('${'lbl_print_paper'.tr}: ${spec.paper}');
+      final paperKey = 'lbl_print_paper_${spec.paper}';
+      final paperLabel = paperKey.tr == paperKey ? spec.paper : paperKey.tr;
+      lines.add(sizeLabel);
+      lines.add('${spec.quantity} ${'lbl_print_copies'.tr}');
+      lines.add(paperLabel);
       lines.add(
-        '${'lbl_print_sides'.tr}: ${spec.sides == 2 ? 'lbl_print_sides_double'.tr : 'lbl_print_sides_single'.tr}',
+        spec.sides == 2
+            ? 'lbl_print_sides_double'.tr
+            : 'lbl_print_sides_single'.tr,
       );
       lines.add(
-        '${'lbl_print_ink'.tr}: ${spec.color == 'bw' || spec.color == 'black_white' ? 'lbl_print_ink_bw'.tr : 'lbl_print_ink_color'.tr}',
+        spec.color == 'bw' || spec.color == 'black_white'
+            ? 'lbl_print_ink_bw'.tr
+            : 'lbl_print_ink_color'.tr,
       );
     }
     final fulfillment = request['fulfillment']?.toString();
     if (fulfillment != null && fulfillment.isNotEmpty) {
       lines.add(
-        '${'lbl_print_fulfillment'.tr}: ${fulfillment == 'delivery' ? 'lbl_print_deliver_to_me'.tr : 'lbl_print_pick_up'.tr}',
+        fulfillment == 'delivery'
+            ? 'lbl_print_deliver_to_me'.tr
+            : 'lbl_print_pick_up'.tr,
       );
     }
     return lines;
@@ -200,6 +208,7 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
   Widget build(BuildContext context) {
     final shop = _shop;
     final requestLines = _requestSummaryLines();
+    final ready = shop != null && _error == null;
     return PrintScaffold(
       title: shop?.name ?? 'lbl_print_shop_profile'.tr,
       body: _loading
@@ -236,15 +245,20 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
                             fontSize: 13.fSize,
                           ),
                         ),
-                        SizedBox(height: 6.v),
-                        ...requestLines.map(
-                          (line) => Padding(
-                            padding: EdgeInsets.only(bottom: 2.v),
-                            child: Text(
-                              line,
-                              style: const TextStyle(color: Colors.white70),
-                            ),
-                          ),
+                        SizedBox(height: 10.v),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: requestLines
+                              .map(
+                                (line) => Chip(
+                                  label: Text(line),
+                                  backgroundColor: AppDs.atelierInk,
+                                  labelStyle: const TextStyle(color: Colors.white),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              )
+                              .toList(),
                         ),
                       ],
                     ),
@@ -253,26 +267,19 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
                 ],
                 Row(
                   children: [
-                    Expanded(
-                      child: Text(
-                        shop!.name,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 22.fSize,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                    PrintLevelBadge(
+                      label: shop!.levelLabel,
+                      labelAr: shop.levelLabelAr,
                     ),
-                    if (shop.verified)
+                    if (shop.verified) ...[
+                      SizedBox(width: 8.h),
                       Chip(
                         label: Text('lbl_print_verified'.tr),
                         backgroundColor: AppDs.printGold,
+                        visualDensity: VisualDensity.compact,
                       ),
+                    ],
                   ],
-                ),
-                PrintLevelBadge(
-                  label: shop.levelLabel,
-                  labelAr: shop.levelLabelAr,
                 ),
                 if (shop.nameAr != null)
                   Text(
@@ -343,16 +350,23 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
                 ),
                 SizedBox(height: 8.v),
                 PrintVerifiedReviewList(reviews: _reviews),
-                SizedBox(height: 24.v),
-                PrintGoldButton(
+                SizedBox(height: 16.v),
+              ],
+            ),
+      bottom: ready
+          ? SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16.h, 8.v, 16.h, 12.v),
+                child: PrintGoldButton(
                   label: _hasPrintRequest
                       ? 'lbl_print_request_quote'.tr
                       : 'lbl_print_chat'.tr,
                   loading: _chatting,
                   onPressed: _chat,
                 ),
-              ],
-            ),
+              ),
+            )
+          : null,
     );
   }
 }

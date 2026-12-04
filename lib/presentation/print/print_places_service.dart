@@ -174,6 +174,10 @@ class PrintPlacesService {
 
   Future<PrintPlaceLabels?> reverseGeocode(double lat, double lng) async {
     lastError = null;
+    final native = await GoogleMapsConfig.reverseGeocode(lat, lng);
+    if (native != null && native.isNotEmpty) {
+      return PrintPlaceLabels(address: native, district: '');
+    }
     if (_key.isEmpty) return null;
     try {
       final res = await _dio.get<Map<String, dynamic>>(

@@ -238,6 +238,7 @@ String apiMessageFromDioException(DioException e) {
     case DioExceptionType.connectionTimeout:
     case DioExceptionType.sendTimeout:
     case DioExceptionType.receiveTimeout:
+    case DioExceptionType.transformTimeout:
       return _apiErrorText('msg_error_timeout');
     case DioExceptionType.cancel:
       return _apiErrorText('msg_error_request_cancelled');

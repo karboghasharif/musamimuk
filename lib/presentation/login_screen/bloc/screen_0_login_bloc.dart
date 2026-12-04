@@ -6,6 +6,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../../core/app_export.dart';
+import '../../../core/auth/google_sign_in_session.dart';
 import '../../../data/models/login_request.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../notifications/notification_inbox_controller.dart';
@@ -22,10 +23,7 @@ class Screen0LoginBloc extends Bloc<Screen0LoginEvent, Screen0LoginState> {
     AuthRepository? authRepository,
     GoogleSignIn? googleSignIn,
   })  : _authRepository = authRepository ?? AuthRepository(),
-        _googleSignIn = googleSignIn ??
-            GoogleSignIn(
-              scopes: const <String>['email', 'profile', 'openid'],
-            ),
+        _googleSignIn = googleSignIn ?? GoogleSignIn.instance,
         super(
           Screen0LoginState(
             screen0LoginModelObj: const Screen0LoginModel(),
@@ -200,20 +198,25 @@ class Screen0LoginBloc extends Bloc<Screen0LoginEvent, Screen0LoginState> {
       ),
     );
     try {
-      // Clear a stale Google session so the account picker appears again.
+      if (identical(_googleSignIn, GoogleSignIn.instance)) {
+        await GoogleSignInSession.ensureReady();
+      }
       try {
         await _googleSignIn.signOut();
       } catch (_) {}
 
-      final account = await _googleSignIn.signIn();
-      if (account == null) {
-        emit(state.copyWith(isLoadingGoogle: false));
-        return;
-      }
-
-      final googleAuth = await account.authentication;
-      final idToken = googleAuth.idToken?.trim();
-      final accessToken = googleAuth.accessToken?.trim();
+      final account = await _googleSignIn.authenticate(
+        scopeHint: GoogleSignInSession.scopes,
+      );
+      final idToken = account.authentication.idToken?.trim();
+      String? accessToken;
+      try {
+        final authz = await account.authorizationClient.authorizationForScopes(
+          GoogleSignInSession.scopes,
+        );
+        final token = authz?.accessToken.trim();
+        if (token != null && token.isNotEmpty) accessToken = token;
+      } catch (_) {}
       if ((idToken == null || idToken.isEmpty) &&
           (accessToken == null || accessToken.isEmpty)) {
         emit(
@@ -259,6 +262,21 @@ class Screen0LoginBloc extends Bloc<Screen0LoginEvent, Screen0LoginState> {
           ),
         );
       }
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        emit(state.copyWith(isLoadingGoogle: false));
+        return;
+      }
+      debugPrint('GoogleSignIn exception: ${e.code} ${e.description}');
+      emit(
+        state.copyWith(
+          isLoadingGoogle: false,
+          loginError: e.code == GoogleSignInExceptionCode.clientConfigurationError ||
+                  e.code == GoogleSignInExceptionCode.providerConfigurationError
+              ? AppLocalization.translate('msg_google_sign_in_misconfigured')
+              : AppLocalization.translate('msg_google_sign_in_failed'),
+        ),
+      );
     } on PlatformException catch (e) {
       debugPrint('GoogleSignIn PlatformException: code=${e.code} message=${e.message}');
       emit(
@@ -334,6 +352,17 @@ class Screen0LoginBloc extends Bloc<Screen0LoginEvent, Screen0LoginState> {
         ],
       );
 
+      final identityToken = credential.identityToken?.trim() ?? '';
+      if (identityToken.isEmpty) {
+        emit(
+          state.copyWith(
+            isLoadingApple: false,
+            loginError: AppLocalization.translate('msg_apple_sign_in_failed'),
+          ),
+        );
+        return;
+      }
+
       final given = credential.givenName?.trim() ?? '';
       final family = credential.familyName?.trim() ?? '';
       final displayName = [given, family]
@@ -341,17 +370,33 @@ class Screen0LoginBloc extends Bloc<Screen0LoginEvent, Screen0LoginState> {
           .join(' ')
           .trim();
 
-      final prefs = PrefUtils();
-      await prefs.setRememberSession(true);
-      await prefs.setAppleOfflineHomeSession(
-        displayName: displayName.isEmpty ? null : displayName,
-        email: credential.email,
+      final result = await _authRepository.appleLogin(
+        identityToken: identityToken,
+        name: displayName.isEmpty ? null : displayName,
       );
+      if (result is LoginSuccess) {
+        await _persistLoginSuccess(
+          result,
+          rememberMe: true,
+          emailToSaveWhenRemembered: credential.email,
+        );
+        emit(
+          state.copyWith(
+            isLoadingApple: false,
+            loginError: null,
+            loginSuccess: true,
+          ),
+        );
+        return;
+      }
+
+      final message = result is LoginFailure && result.message.isNotEmpty
+          ? result.message
+          : AppLocalization.translate('msg_apple_sign_in_failed');
       emit(
         state.copyWith(
           isLoadingApple: false,
-          loginError: null,
-          loginSuccess: true,
+          loginError: message,
         ),
       );
     } on SignInWithAppleAuthorizationException catch (e) {
@@ -360,12 +405,15 @@ class Screen0LoginBloc extends Bloc<Screen0LoginEvent, Screen0LoginState> {
         emit(state.copyWith(isLoadingApple: false));
         return;
       }
+      final message = e.code == AuthorizationErrorCode.unknown
+          ? AppLocalization.translate('msg_apple_sign_in_not_ready')
+          : (e.message.isNotEmpty
+              ? e.message
+              : AppLocalization.translate('msg_apple_sign_in_failed'));
       emit(
         state.copyWith(
           isLoadingApple: false,
-          loginError: e.message.isNotEmpty
-              ? e.message
-              : AppLocalization.translate('msg_apple_sign_in_failed'),
+          loginError: message,
         ),
       );
     } catch (e, st) {

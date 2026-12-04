@@ -141,6 +141,44 @@ class AuthRepository {
     }
   }
 
+  /// POST `user/apple-login` with the Sign in with Apple identity token.
+  /// Returns the same token/user shape as [login].
+  Future<LoginResult> appleLogin({
+    required String identityToken,
+    String? name,
+  }) async {
+    try {
+      final referralCode = PrefUtils().getPendingReferralCode();
+      final response = await _api.dio.post<Map<String, dynamic>>(
+        'user/apple-login',
+        data: <String, dynamic>{
+          'identity_token': identityToken.trim(),
+          if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+          if (referralCode != null && referralCode.isNotEmpty)
+            'referral_code': referralCode,
+        },
+        options: Options(
+          extra: const {ApiErrorMapper.skipSessionHandlingKey: true},
+        ),
+      );
+      final data = response.data;
+      final status = response.statusCode ?? 0;
+      if (status >= 200 && status < 300 && data != null) {
+        final parsed = LoginResponse.fromJson(data);
+        if (parsed.token.trim().isNotEmpty) {
+          await PrefUtils().clearPendingReferralCode();
+          return LoginSuccess(parsed);
+        }
+        return LoginFailure(apiExtractMessage(data) ?? 'Apple sign-in failed');
+      }
+      return LoginFailure(apiExtractMessage(data) ?? 'Apple sign-in failed');
+    } on DioException catch (e) {
+      return LoginFailure(apiMessageFromDioException(e));
+    } catch (_) {
+      return LoginFailure('Something went wrong. Please try again.');
+    }
+  }
+
   /// POST `user/guest-login` with `{ device_id }` — starts or resumes the
   /// per-device guest session. Returns the same token/user shape as [login];
   /// the resulting `user.is_guest` is `true`.
