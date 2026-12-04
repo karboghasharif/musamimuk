@@ -26,7 +26,8 @@ val googleMapsApiKey: String =
 
 android {
     namespace = "com.musamimuk.app"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23 and sms_autofill 2.6 require API 37.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
