@@ -220,7 +220,5 @@ jobs:
           releaseFiles: build/app/outputs/bundle/release/app-release.aab
           tracks: ${{ github.event.inputs.track || 'production' }}
           status: completed
-          # Play Console is on manual review. The upload API rejects the edit
-          # unless this is true: "Changes cannot be sent for review automatically."
-          # If Console is switched back to automatic review, remove this line.
-          changesNotSentForReview: true
+          # Play Console sends changes for review automatically. Do not set
+          # changesNotSentForReview; the upload API rejects it in this mode.
