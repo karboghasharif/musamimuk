@@ -1056,8 +1056,13 @@ class _PrintShopHomeScreenState extends State<PrintShopHomeScreen> {
                     PrintKycTextField(controller: district, label: 'lbl_print_district'.tr),
                     PrintKycTextField(controller: iban, label: 'lbl_print_iban'.tr),
                     PrintKycTextField(controller: about, label: 'lbl_print_about'.tr, maxLines: 3),
-                    PrintKycTextField(controller: lat, label: 'lbl_print_lat'.tr),
-                    PrintKycTextField(controller: lng, label: 'lbl_print_lng'.tr),
+                    SizedBox(height: 12.v),
+                    PrintLocationPicker(
+                      latController: lat,
+                      lngController: lng,
+                      addressController: address,
+                      districtController: district,
+                    ),
                     PrintGoldButton(
                       label: 'lbl_print_save'.tr,
                       loading: saving,

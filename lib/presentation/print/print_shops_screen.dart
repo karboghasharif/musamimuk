@@ -65,12 +65,38 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
     super.dispose();
   }
 
-  Future<void> _bootstrap() async {
+  /// Print settings already has the map pin. Nearest shops must use that pin.
+  /// Phone GPS is a different place on the simulator and hides Najran shops.
+  bool _applyRequestPin() {
+    double? read(String key) {
+      final raw = widget.request?[key];
+      if (raw is num) return raw.toDouble();
+      if (raw is String) return double.tryParse(raw.trim());
+      return null;
+    }
+
+    final lat = read('dropoffLat') ?? read('pinLat') ?? read('lat');
+    final lng = read('dropoffLng') ?? read('pinLng') ?? read('lng');
+    if (lat == null || lng == null) return false;
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return false;
+    final oriented = orientPin(lat, lng);
+    _lat = oriented.lat;
+    _lng = oriented.lng;
+    return true;
+  }
+
+  Future<void> _bootstrap({bool useDeviceLocation = false}) async {
     setState(() {
       _locating = true;
       _loading = true;
       _error = null;
     });
+    if (!useDeviceLocation && _applyRequestPin()) {
+      if (!mounted) return;
+      setState(() => _locating = false);
+      await _load();
+      return;
+    }
     final gps = await printAcquireGps();
     if (!mounted) return;
     if (gps != null) {
@@ -82,6 +108,9 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
   }
 
   Future<void> _load() async {
+    final oriented = orientPin(_lat, _lng);
+    _lat = oriented.lat;
+    _lng = oriented.lng;
     setState(() {
       _loading = true;
       _error = null;
@@ -158,7 +187,9 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
       title: 'lbl_print_nearest_shops'.tr,
       actions: [
         IconButton(
-          onPressed: _loading || _locating ? null : _bootstrap,
+          onPressed: _loading || _locating
+              ? null
+              : () => _bootstrap(useDeviceLocation: true),
           tooltip: 'lbl_print_use_current_location'.tr,
           icon: const Icon(Icons.my_location_rounded, color: AppDs.printGold),
         ),
@@ -353,9 +384,15 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70, height: 1.4),
               ),
+              SizedBox(height: 8.v),
+              Text(
+                '${_lat.toStringAsFixed(5)}, ${_lng.toStringAsFixed(5)}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppDs.printGold, height: 1.4),
+              ),
               SizedBox(height: 12.v),
               TextButton(
-                onPressed: _bootstrap,
+                onPressed: _load,
                 child: Text('lbl_retry'.tr),
               ),
             ],
@@ -365,7 +402,7 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
     }
     return RefreshIndicator(
       color: AppDs.printGold,
-      onRefresh: _bootstrap,
+      onRefresh: _load,
       child: ListView.separated(
         padding: EdgeInsets.fromLTRB(16.h, 8.v, 16.h, 24.v),
         itemCount: _shops.length,

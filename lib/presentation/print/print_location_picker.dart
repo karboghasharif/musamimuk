@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -23,6 +24,22 @@ class PrintGpsFix {
 
   final double lat;
   final double lng;
+}
+
+/// A Saudi pin pasted longitude-first lands in the Mediterranean.
+/// Latitude 16–32.5 and longitude 34–56 is the peninsula, so swap only then.
+PrintGpsFix orientPin(double lat, double lng) {
+  final latIsLocal = lat >= 16 && lat <= 32.5;
+  final lngIsLocal = lng >= 34 && lng <= 56;
+  final swappedLatIsLocal = lng >= 16 && lng <= 32.5;
+  final swappedLngIsLocal = lat >= 34 && lat <= 56;
+  if (!latIsLocal &&
+      !lngIsLocal &&
+      swappedLatIsLocal &&
+      swappedLngIsLocal) {
+    return PrintGpsFix(lng, lat);
+  }
+  return PrintGpsFix(lat, lng);
 }
 
 class PrintPlaceLabels {
@@ -49,34 +66,48 @@ Future<PrintGpsFix?> printAcquireGps({bool toastOnSuccess = false}) async {
       );
     return null;
     }
-    final service = await Geolocator.isLocationServiceEnabled();
-    if (!service) {
-      showAppToast(
-        'msg_print_location_disabled'.tr,
-        type: ToastificationType.error,
-      );
-    return null;
+    if (!kIsWeb) {
+      final service = await Geolocator.isLocationServiceEnabled();
+      if (!service) {
+        showAppToast(
+          'msg_print_location_disabled'.tr,
+          type: ToastificationType.error,
+        );
+        return null;
+      }
     }
     Position? lastKnown;
-    try {
-      lastKnown = await Geolocator.getLastKnownPosition();
-    } catch (_) {
-      lastKnown = null;
+    if (!kIsWeb) {
+      try {
+        lastKnown = await Geolocator.getLastKnownPosition();
+      } catch (_) {
+        lastKnown = null;
+      }
     }
     try {
+      // Web has no last-known fix. A short high-accuracy timeout often fails
+      // on desktop, so accept a cached browser position.
+      final LocationSettings settings = kIsWeb
+          ? WebSettings(
+              accuracy: LocationAccuracy.low,
+              maximumAge: const Duration(minutes: 5),
+              timeLimit: const Duration(seconds: 20),
+            )
+          : const LocationSettings(
+              accuracy: LocationAccuracy.medium,
+              timeLimit: _gpsTimeLimit,
+            );
       final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
-          timeLimit: _gpsTimeLimit,
-        ),
-      ).timeout(_gpsTimeLimit);
+        locationSettings: settings,
+      ).timeout(kIsWeb ? const Duration(seconds: 20) : _gpsTimeLimit);
       if (toastOnSuccess) {
         showAppToast(
           'msg_print_location_set'.tr,
           type: ToastificationType.success,
         );
       }
-      return PrintGpsFix(pos.latitude, pos.longitude);
+      final fix = orientPin(pos.latitude, pos.longitude);
+      return PrintGpsFix(fix.lat, fix.lng);
     } catch (_) {
       if (lastKnown != null) {
         if (toastOnSuccess) {
@@ -85,7 +116,8 @@ Future<PrintGpsFix?> printAcquireGps({bool toastOnSuccess = false}) async {
             type: ToastificationType.success,
           );
         }
-        return PrintGpsFix(lastKnown.latitude, lastKnown.longitude);
+        final fix = orientPin(lastKnown.latitude, lastKnown.longitude);
+        return PrintGpsFix(fix.lat, fix.lng);
       }
       showAppToast(
         'msg_print_location_failed'.tr,
@@ -191,6 +223,15 @@ class _PrintLocationPickerState extends State<PrintLocationPicker> {
 
   void _onFieldEdited() {
     if (_syncingFields) return;
+    final rawLat = double.tryParse(widget.latController.text.trim());
+    final rawLng = double.tryParse(widget.lngController.text.trim());
+    if (rawLat != null && rawLng != null) {
+      final oriented = orientPin(rawLat, rawLng);
+      if (oriented.lat != rawLat || oriented.lng != rawLng) {
+        unawaited(_applyPin(LatLng(oriented.lat, oriented.lng)));
+        return;
+      }
+    }
     final next = _latLngFromFields();
     if (next == null) return;
     if ((next.latitude - _pin.latitude).abs() < 0.000001 &&
@@ -269,10 +310,12 @@ class _PrintLocationPickerState extends State<PrintLocationPicker> {
     if (!mounted) return;
     setState(() => _geocoding = false);
     if (labels == null) {
-      showAppToast(
-        'msg_print_address_lookup_failed'.tr,
-        type: ToastificationType.warning,
-      );
+      if (GoogleMapsConfig.apiKey.isNotEmpty) {
+        showAppToast(
+          'msg_print_address_lookup_failed'.tr,
+          type: ToastificationType.warning,
+        );
+      }
       return;
     }
     _writeLabels(labels, force: force);
@@ -424,7 +467,7 @@ class _PrintLocationPickerState extends State<PrintLocationPicker> {
                         onDragEnd: (pos) => _applyPin(pos),
                       ),
                     },
-                    myLocationEnabled: true,
+                    myLocationEnabled: !kIsWeb,
                     myLocationButtonEnabled: false,
                     zoomControlsEnabled: false,
                     mapToolbarEnabled: false,

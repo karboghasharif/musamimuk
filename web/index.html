@@ -31,6 +31,19 @@
 
   <title>musamimuk</title>
   <link rel="manifest" href="manifest.json">
+  <!-- Local, gitignored key. Without it the web Google Map stays blank. -->
+  <script src="maps_key.js"></script>
+  <script>
+    (function () {
+      var key = window.MUSAMIMUK_GOOGLE_MAPS_KEY;
+      if (!key) return;
+      document.write(
+        '<script src="https://maps.googleapis.com/maps/api/js?key=' +
+          encodeURIComponent(key) +
+          '"><\/script>'
+      );
+    })();
+  </script>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>

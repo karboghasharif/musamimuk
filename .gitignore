@@ -18,6 +18,7 @@ build/
 .DS_Store
 # Flutter
 /android/local.properties
+/web/maps_key.js
 /ios/Flutter/Generated.xcconfig
 /ios/Runner/SocialAuth.local.xcconfig
 /ios/Flutter/flutter_export_environment.sh

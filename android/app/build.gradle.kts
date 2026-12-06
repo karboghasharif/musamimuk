@@ -1,7 +1,6 @@
 plugins {
     id("com.android.application")
-    // Required while android.builtInKotlin=false (Flutter AGP 9 interim).
-    id("org.jetbrains.kotlin.android")
+    // Built-in Kotlin (android.builtInKotlin=true) — do not apply org.jetbrains.kotlin.android.
     id("dev.flutter.flutter-gradle-plugin")
     id("com.google.gms.google-services")
 }
