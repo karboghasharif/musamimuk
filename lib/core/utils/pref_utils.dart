@@ -17,7 +17,15 @@ class PrefUtils {
   Future<void> init() async {
     _sharedPreferences ??= await SharedPreferences.getInstance();
     final secureStorage = SecureTokenStorage.instance;
-    _tokenCache = await secureStorage.readToken();
+    // Keystore reads can hang on a fresh or locked review device and keep
+    // the process on the native splash. A missing token just means signed out.
+    try {
+      _tokenCache = await secureStorage
+          .readToken()
+          .timeout(const Duration(seconds: 2));
+    } catch (_) {
+      _tokenCache ??= null;
+    }
 
     // One-time migration from legacy SharedPreferences token storage.
     final legacyToken = _sharedPreferences?.getString(_keyToken);

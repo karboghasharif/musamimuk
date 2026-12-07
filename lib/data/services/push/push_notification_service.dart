@@ -41,6 +41,7 @@ class PushNotificationService {
       FlutterLocalNotificationsPlugin();
 
   bool _initialized = false;
+  bool _permissionPrompted = false;
   String? _fcmToken;
   StreamSubscription<String>? _tokenRefreshSub;
   StreamSubscription<RemoteMessage>? _foregroundSub;
@@ -57,7 +58,6 @@ class PushNotificationService {
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
     await _setupLocalNotifications();
-    await _requestPermissions();
 
     await _messaging.setForegroundNotificationPresentationOptions(
       alert: true,
@@ -124,6 +124,18 @@ class PushNotificationService {
           .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>()
           ?.createNotificationChannel(channel);
+    }
+  }
+
+  /// Ask after the first screen is visible. A permission dialog on the native
+  /// splash is what Play review treats as the app never opening.
+  Future<void> promptForPermission() async {
+    if (_permissionPrompted || kIsWeb) return;
+    _permissionPrompted = true;
+    try {
+      await _requestPermissions().timeout(const Duration(seconds: 8));
+    } catch (e, st) {
+      debugPrint('Notification permission skipped: $e\n$st');
     }
   }
 

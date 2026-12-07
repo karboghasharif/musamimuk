@@ -27,48 +27,88 @@ import 'presentation/wallet/bloc/wallet_bloc.dart';
 import 'presentation/wallet/wallet_auth_sync.dart';
 import 'presentation/wallet/widgets/insufficient_coins_sheet.dart';
 
+const Color _startupBackground = Color(0xFF252A30);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   Logger.init(kReleaseMode ? LogMode.live : LogMode.debug);
+  // Draw Flutter immediately. Prefs, secure storage, and SDKs used to run
+  // before runApp and left Play review devices on the native splash.
+  runApp(const AppBootstrap());
+}
 
-  const startupBackground = Color(0xFF252A30);
-  await Future.wait([
-    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge),
-  ]);
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      statusBarBrightness: Brightness.dark,
-      systemNavigationBarColor: startupBackground,
-      systemNavigationBarIconBrightness: Brightness.light,
-    ),
-  );
-  // Load token + user session before any screen or ApiClient request reads prefs.
-  await PrefUtils().init();
-  final prefs = PrefUtils();
-  if (!prefs.getRememberSession()) {
-    await prefs.clearAuth();
+class AppBootstrap extends StatefulWidget {
+  const AppBootstrap({super.key});
+
+  @override
+  State<AppBootstrap> createState() => _AppBootstrapState();
+}
+
+class _AppBootstrapState extends State<AppBootstrap> {
+  var _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_prepare());
   }
 
-  appLocaleNotifier.syncFromPrefs();
-  SessionManager.instance.guestForbiddenHandler = (message) =>
-      showGuestUpgradePrompt(message);
-  SessionManager.instance.insufficientCoinsHandler = (info) =>
-      showInsufficientCoinsSheet(info);
-  SessionManager.instance.authClearedHandler = () {
-    syncWalletAfterAuth(forceReset: true);
-    syncPrintOpenOrdersAfterAuth(forceStop: true);
-    NotificationInboxController.instance.stop();
-    unawaited(syncRevenueCatAfterAuth(forceAnonymous: true));
-  };
+  Future<void> _prepare() async {
+    unawaited(
+      SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
+    );
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: _startupBackground,
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+    );
 
-  // Paint the first screen before any SDK that needs an Activity or the network.
-  // Play review devices were staying on the native splash because notification
-  // permission and RevenueCat ran before runApp and never returned.
-  runApp(const MyApp());
-  unawaited(_bootServices());
+    try {
+      await PrefUtils().init().timeout(const Duration(seconds: 3));
+    } catch (e, st) {
+      debugPrint('Pref init skipped: $e\n$st');
+    }
+    final prefs = PrefUtils();
+    try {
+      if (!prefs.getRememberSession()) {
+        await prefs.clearAuth().timeout(const Duration(seconds: 2));
+      }
+    } catch (e, st) {
+      debugPrint('Auth clear skipped: $e\n$st');
+    }
+
+    appLocaleNotifier.syncFromPrefs();
+    SessionManager.instance.guestForbiddenHandler = (message) =>
+        showGuestUpgradePrompt(message);
+    SessionManager.instance.insufficientCoinsHandler = (info) =>
+        showInsufficientCoinsSheet(info);
+    SessionManager.instance.authClearedHandler = () {
+      syncWalletAfterAuth(forceReset: true);
+      syncPrintOpenOrdersAfterAuth(forceStop: true);
+      NotificationInboxController.instance.stop();
+      unawaited(syncRevenueCatAfterAuth(forceAnonymous: true));
+    };
+
+    if (!mounted) return;
+    setState(() => _ready = true);
+    unawaited(_bootServices());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) {
+      return const MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: ColoredBox(color: _startupBackground),
+      );
+    }
+    return const MyApp();
+  }
 }
 
 Future<void> _bootServices() async {
