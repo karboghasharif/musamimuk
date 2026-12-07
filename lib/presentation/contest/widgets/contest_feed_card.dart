@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:toastification/toastification.dart';
 
 import '../../../core/app_export.dart';
+import '../../../core/deeplink/app_link_config.dart';
 import '../../../core/utils/app_toast.dart';
 import '../../../core/utils/contest_feed_share.dart';
 import '../../../data/models/contest_submission.dart';
@@ -303,10 +304,13 @@ Future<void> openContestFeedShareSheet({
   final submitter = submission.designerName.isNotEmpty
       ? submission.designerName
       : 'lbl_participant'.tr;
+  final pageUrl = submission.contestId > 0
+      ? AppLinkConfig.contestPageUrl(submission.contestId)
+      : shareUrl;
   final message = ContestFeedShare.shareMessage(
     contestTitle: contestTitle,
     submitterName: submitter,
-    url: shareUrl,
+    url: pageUrl,
   );
 
   if (preferredChannel != null && preferredChannel.isNotEmpty) {
@@ -345,7 +349,7 @@ Future<void> openContestFeedShareSheet({
                 label: 'lbl_copy_link'.tr,
                 onTap: () async {
                   Navigator.of(ctx).pop();
-                  await ContestFeedShare.copyLink(shareUrl);
+                  await ContestFeedShare.copyLink(pageUrl);
                   showAppToast(
                     'msg_link_copied'.tr,
                     type: ToastificationType.success,

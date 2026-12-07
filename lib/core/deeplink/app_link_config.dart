@@ -51,6 +51,10 @@ abstract final class AppLinkConfig {
     return hosts;
   }
 
+  /// Public contest page on the marketing site.
+  static String contestPageUrl(int contestId) =>
+      'https://musamimuk.com/contest/$contestId';
+
   /// Public https base used when the app builds shareable open links.
   static String get publicHttpsBase {
     final host = httpsHosts.first;

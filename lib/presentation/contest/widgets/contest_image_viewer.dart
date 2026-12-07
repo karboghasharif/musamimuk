@@ -11,6 +11,7 @@ Future<void> showContestImageSheet(
   required String imageUrl,
   String? title,
   String? subtitle,
+  String? shareUrl,
   Widget? footer,
 }) async {
   final path = imageUrl.trim();
@@ -84,6 +85,7 @@ Future<void> showContestImageSheet(
                             context,
                             imageUrl: path,
                             title: title,
+                            shareUrl: shareUrl,
                           );
                         },
                         icon: const Icon(Icons.fullscreen, size: 20),
@@ -93,15 +95,10 @@ Future<void> showContestImageSheet(
                     SizedBox(width: AppDs.space3.h),
                     Expanded(
                       child: FilledButton.icon(
-                        onPressed: designPreviewIsNetworkUrl(path)
-                            ? () async {
-                                try {
-                                  await Share.shareUri(Uri.parse(path));
-                                } catch (_) {
-                                  await Share.share(path);
-                                }
-                              }
-                            : null,
+                        onPressed: () => _shareContestTarget(
+                          shareUrl: shareUrl,
+                          imageUrl: path,
+                        ),
                         icon: const Icon(Icons.share_outlined, size: 20),
                         label: Text('lbl_share_link'.tr),
                       ),
@@ -134,10 +131,29 @@ Future<void> showContestImageSheet(
 }
 
 /// Full-screen black backdrop with pinch-to-zoom.
+Future<void> _shareContestTarget({
+  String? shareUrl,
+  required String imageUrl,
+}) async {
+  final target = (shareUrl ?? '').trim().isNotEmpty
+      ? shareUrl!.trim()
+      : imageUrl.trim();
+  if (target.isEmpty) return;
+  final uri = Uri.tryParse(target);
+  try {
+    if (uri != null && uri.hasScheme) {
+      await Share.shareUri(uri);
+      return;
+    }
+  } catch (_) {}
+  await Share.share(target);
+}
+
 Future<void> openContestImageFullscreen(
   BuildContext context, {
   required String imageUrl,
   String? title,
+  String? shareUrl,
 }) {
   final path = imageUrl.trim();
   if (path.isEmpty) return Future.value();
@@ -147,6 +163,7 @@ Future<void> openContestImageFullscreen(
       builder: (_) => ContestImageFullscreenPage(
         imageUrl: path,
         title: title,
+        shareUrl: shareUrl,
       ),
     ),
   );
@@ -157,10 +174,12 @@ class ContestImageFullscreenPage extends StatelessWidget {
     super.key,
     required this.imageUrl,
     this.title,
+    this.shareUrl,
   });
 
   final String imageUrl;
   final String? title;
+  final String? shareUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -181,13 +200,10 @@ class ContestImageFullscreenPage extends StatelessWidget {
           if (designPreviewIsNetworkUrl(imageUrl))
             IconButton(
               tooltip: 'lbl_share_link'.tr,
-              onPressed: () async {
-                try {
-                  await Share.shareUri(Uri.parse(imageUrl.trim()));
-                } catch (_) {
-                  await Share.share(imageUrl.trim());
-                }
-              },
+              onPressed: () => _shareContestTarget(
+                shareUrl: shareUrl,
+                imageUrl: imageUrl,
+              ),
               icon: const Icon(Icons.share_outlined),
             ),
         ],
@@ -283,10 +299,12 @@ class ContestImageBanner extends StatelessWidget {
     this.overlay,
     this.showActions = true,
     this.onImageTap,
+    this.shareUrl,
   });
 
   final String? imageUrl;
   final String? title;
+  final String? shareUrl;
   final double aspectRatio;
   final BorderRadius? borderRadius;
   final Widget? overlay;
@@ -353,6 +371,7 @@ class ContestImageBanner extends StatelessWidget {
                                 context,
                                 imageUrl: imageUrl!,
                                 title: title,
+                                shareUrl: shareUrl,
                               ),
                     ),
                     SizedBox(width: 8.h),
@@ -363,6 +382,7 @@ class ContestImageBanner extends StatelessWidget {
                         context,
                         imageUrl: imageUrl!,
                         title: title,
+                        shareUrl: shareUrl,
                       ),
                     ),
                   ],

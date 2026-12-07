@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/app_export.dart';
+import '../../core/deeplink/app_link_config.dart';
 import '../../core/utils/app_toast.dart';
 import '../../data/repositories/contest_repository.dart';
 import '../../presentation/contest/contest_gallery_screen.dart';
@@ -175,6 +176,9 @@ class ScreenContesttwoScreen extends StatelessWidget {
         ContestImageBanner(
           imageUrl: state.bannerUrl,
           title: name,
+          shareUrl: contestId > 0
+              ? AppLinkConfig.contestPageUrl(contestId)
+              : null,
           overlay: Positioned(
             top: 10.v,
             left: 10.h,
