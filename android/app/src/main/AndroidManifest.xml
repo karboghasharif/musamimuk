@@ -30,6 +30,12 @@
         android:requestLegacyExternalStorage="true"
         android:networkSecurityConfig="@xml/network_security_config"
         android:icon="@mipmap/ic_launcher">
+        <!-- Impeller Vulkan shreds editor image textures on this GPU class
+             (tiled bands, noise, stray pixels) while normal widgets stay intact.
+             Skia paints the design canvas correctly. -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
