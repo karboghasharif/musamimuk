@@ -109,60 +109,12 @@ jobs:
             "storeFile=upload-keystore.jks" \
             > android/key.properties
 
-      - name: Patch file_picker AGP9 Kotlin skip
-        # file_picker 11 skips kotlin-android when AGP≥9; with Flutter's builtInKotlin=false that
-        # leaves FilePickerPlugin uncompiled. Force-apply kotlin-android regardless of AGP.
+      - name: Patch AGP9 plugin Gradle files
+        # file_picker may skip kotlin-android; in_app_review 2.0.12 still applies it and
+        # fails under android.builtInKotlin=true. Keep patches in tool/patch_agp9_plugins.py.
         run: |
           set -euo pipefail
-          python3 <<'PY'
-          import json, pathlib, re, urllib.parse
-          cfg = json.loads(pathlib.Path(".dart_tool/package_config.json").read_text())
-          pkg = next(p for p in cfg["packages"] if p["name"] == "file_picker")
-          root = pkg["rootUri"]
-          if root.startswith("file:"):
-              root_path = pathlib.Path(urllib.parse.unquote(urllib.parse.urlparse(root).path))
-          else:
-              root_path = (pathlib.Path(".dart_tool") / root).resolve()
-          path = root_path / "android" / "build.gradle"
-          if not path.is_file():
-              print(
-                  "file_picker has no android/build.gradle; "
-                  "Android code lives in android_file_picker. Skipping patch."
-              )
-              raise SystemExit(0)
-          text = path.read_text()
-          text2 = re.sub(
-              r"if\s*\(\s*!isAgp9OrAbove\s*\)\s*\{\s*apply plugin:\s*'org\.jetbrains\.kotlin\.android'\s*\}",
-              "apply plugin: 'org.jetbrains.kotlin.android'",
-              text,
-              count=1,
-              flags=re.S,
-          )
-          if text2 == text and "apply plugin: 'org.jetbrains.kotlin.android'" not in text:
-              text2 = text.replace(
-                  "apply plugin: 'com.android.library'",
-                  "apply plugin: 'com.android.library'\napply plugin: 'org.jetbrains.kotlin.android'",
-                  1,
-              )
-          # Keep kotlinOptions even on AGP 9 once kotlin-android is forced on.
-          text2 = re.sub(
-              r"if\s*\(\s*!isAgp9OrAbove\s*\)\s*\{\s*kotlinOptions\s*\{",
-              "kotlinOptions {",
-              text2,
-              count=1,
-              flags=re.S,
-          )
-          # Drop the matching closing brace that belonged to the removed if ().
-          text2 = re.sub(
-              r"(kotlinOptions\s*\{[^}]*\})\s*\}",
-              r"\1",
-              text2,
-              count=1,
-              flags=re.S,
-          )
-          path.write_text(text2)
-          print(f"patched {path}")
-          PY
+          python3 tool/patch_agp9_plugins.py
 
       - name: Build App Bundle
         id: build_aab
