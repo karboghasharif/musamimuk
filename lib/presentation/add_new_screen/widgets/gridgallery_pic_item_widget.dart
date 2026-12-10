@@ -3,6 +3,20 @@ import 'package:flutter/material.dart';
 import '../../../core/app_export.dart';
 import '../models/gridgallery_pic_item_model.dart';
 
+String _toolLabel(String? raw) {
+  return switch (raw) {
+    'Add Text' => 'lbl_add_text'.tr,
+    'Gallery Pic' => 'lbl_gallery_pic'.tr,
+    'Shapes' => 'lbl_shapes'.tr,
+    'PNG Images' => 'lbl_png_images'.tr,
+    'Logos' => 'lbl_logos'.tr,
+    'Online Pic' => 'lbl_online_pic'.tr,
+    'Ai_images' || 'AI Images' => 'lbl_ai_images'.tr,
+    'Lottie' => 'lbl_lottie'.tr,
+    _ => raw ?? '',
+  };
+}
+
 class GridgalleryPicItemWidget extends StatelessWidget {
   const GridgalleryPicItemWidget(
     this.gridgalleryPicItemModelObj, {
@@ -40,7 +54,7 @@ class GridgalleryPicItemWidget extends StatelessWidget {
             SizedBox(height: 6.v),
             Flexible(
               child: Text(
-                gridgalleryPicItemModelObj.gallerypic!,
+                _toolLabel(gridgalleryPicItemModelObj.gallerypic),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,

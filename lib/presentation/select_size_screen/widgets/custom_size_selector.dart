@@ -73,17 +73,16 @@ class _CustomSizeSelectorState extends State<CustomSizeSelector> {
   double _maxPxW(BuildContext context) => MediaQuery.sizeOf(context).width * 8;
   double _maxPxH(BuildContext context) => MediaQuery.sizeOf(context).height * 8;
 
-  double _sliderMaxW(BuildContext context) {
-    final device = CanvasUnitUtils.fromPixels(_maxPxW(context), _unit);
-    final practical = CanvasUnitUtils.fromPixels(_kPracticalSliderMaxPx, _unit);
-    return device < practical ? device : practical;
+  double _capPx(BuildContext context, {required bool width}) {
+    final device = width ? _maxPxW(context) : _maxPxH(context);
+    return device < _kPracticalSliderMaxPx ? device : _kPracticalSliderMaxPx;
   }
 
-  double _sliderMaxH(BuildContext context) {
-    final device = CanvasUnitUtils.fromPixels(_maxPxH(context), _unit);
-    final practical = CanvasUnitUtils.fromPixels(_kPracticalSliderMaxPx, _unit);
-    return device < practical ? device : practical;
-  }
+  double _sliderMaxW(BuildContext context) =>
+      CanvasUnitUtils.fromPixels(_capPx(context, width: true), _unit);
+
+  double _sliderMaxH(BuildContext context) =>
+      CanvasUnitUtils.fromPixels(_capPx(context, width: false), _unit);
 
   double _minDim() => CanvasUnitUtils.minValue(_unit);
 
@@ -96,33 +95,34 @@ class _CustomSizeSelectorState extends State<CustomSizeSelector> {
 
   void _clampLocalDimensions(BuildContext context) {
     final min = _minDim();
-    final maxW = CanvasUnitUtils.fromPixels(_maxPxW(context), _unit);
-    final maxH = CanvasUnitUtils.fromPixels(_maxPxH(context), _unit);
+    final maxW = _sliderMaxW(context);
+    final maxH = _sliderMaxH(context);
     _w = _w.clamp(min, maxW);
     _h = _h.clamp(min, maxH);
   }
 
-  void _syncFromText(BuildContext context, {required bool fromWidth}) {
+  /// Updates the preview from the fields. In-range keystrokes are left alone
+  /// so typing 700 is not rewritten into 1700. Only an over-max value is
+  /// written back, and it uses the same cap as the preview.
+  void _previewFromText(BuildContext context) {
     final w = double.tryParse(_wCtrl.text.trim());
     final h = double.tryParse(_hCtrl.text.trim());
     if (w == null && h == null) return;
     setState(() {
-      if (_lockAspect && _aspect > 0) {
-        if (fromWidth && w != null) {
-          _w = w;
-          _h = w / _aspect;
-        } else if (!fromWidth && h != null) {
-          _h = h;
-          _w = h * _aspect;
-        }
-      } else {
-        if (w != null) _w = w;
-        if (h != null) _h = h;
-        if (_w > 0 && _h > 0) _aspect = _w / _h;
-      }
-      _clampLocalDimensions(context);
-      _syncTextFromSliders();
+      if (w != null) _w = w;
+      if (h != null) _h = h;
+      if (_w > 0 && _h > 0) _aspect = _w / _h;
+      final overMax = _w > _sliderMaxW(context) || _h > _sliderMaxH(context);
+      if (_w > _sliderMaxW(context)) _w = _sliderMaxW(context);
+      if (_h > _sliderMaxH(context)) _h = _sliderMaxH(context);
+      if (overMax) _syncTextFromSliders();
     });
+  }
+
+  void _commitText(BuildContext context) {
+    _previewFromText(context);
+    _clampLocalDimensions(context);
+    _syncTextFromSliders();
   }
 
   void _syncTextFromSliders() {
@@ -218,8 +218,8 @@ class _CustomSizeSelectorState extends State<CustomSizeSelector> {
       return;
     }
 
-    final maxWPx = _maxPxW(context);
-    final maxHPx = _maxPxH(context);
+    final maxWPx = _capPx(context, width: true);
+    final maxHPx = _capPx(context, width: false);
     final rawWPx = CanvasUnitUtils.toPixels(w, _unit).round();
     final rawHPx = CanvasUnitUtils.toPixels(h, _unit).round();
     final wPx = rawWPx.clamp(1, maxWPx.round());
@@ -366,8 +366,8 @@ class _CustomSizeSelectorState extends State<CustomSizeSelector> {
                             decimal: true,
                           ),
                           inputFormatters: _inputFormatters(),
-                          onChanged: (_) =>
-                              _syncFromText(context, fromWidth: true),
+                          onChanged: (_) => _previewFromText(context),
+                          onEditingComplete: () => _commitText(context),
                           decoration: _fieldDeco(theme, label: 'lbl_width'.tr),
                         ),
                       ),
@@ -391,8 +391,8 @@ class _CustomSizeSelectorState extends State<CustomSizeSelector> {
                             decimal: true,
                           ),
                           inputFormatters: _inputFormatters(),
-                          onChanged: (_) =>
-                              _syncFromText(context, fromWidth: false),
+                          onChanged: (_) => _previewFromText(context),
+                          onEditingComplete: () => _commitText(context),
                           decoration: _fieldDeco(theme, label: 'lbl_height'.tr),
                         ),
                       ),
@@ -548,7 +548,7 @@ class _CustomSizeSelectorState extends State<CustomSizeSelector> {
             ),
             const Spacer(),
             Text(
-              '${CanvasUnitUtils.formatValue(clamped, _unit)} $_unit',
+              '${CanvasUnitUtils.formatValue(value, _unit)} $_unit',
               style: theme.textTheme.labelMedium?.copyWith(
                 color: AppDs.textOnDarkPrimary,
                 fontWeight: FontWeight.w700,

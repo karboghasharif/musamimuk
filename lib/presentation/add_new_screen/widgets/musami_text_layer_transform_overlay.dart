@@ -117,6 +117,22 @@ class _ResizeSession {
   final bool startFlipY;
 }
 
+class _RotateSession {
+  _RotateSession({
+    required this.layerId,
+    required this.startRotation,
+    required this.startPointerAngle,
+    required this.startFlipX,
+    required this.startFlipY,
+  });
+
+  final String layerId;
+  final double startRotation;
+  final double startPointerAngle;
+  final bool startFlipX;
+  final bool startFlipY;
+}
+
 /// Figma / Canva-style 8-point transform overlay for canvas [TextLayer] elements.
 class MusamiTextLayerTransformOverlay extends StatefulWidget {
   const MusamiTextLayerTransformOverlay({
@@ -125,6 +141,7 @@ class MusamiTextLayerTransformOverlay extends StatefulWidget {
     required this.layer,
     required this.editorKey,
     required this.strokeColor,
+    this.interactions,
     this.strokeWidth = 1.5,
     this.handleSize = kMusamiTransformHandleVisualSize,
     this.handleHitSize = kMusamiTransformHandleHitSize,
@@ -134,6 +151,7 @@ class MusamiTextLayerTransformOverlay extends StatefulWidget {
   final TextLayer layer;
   final GlobalKey<ProImageEditorState> editorKey;
   final Color strokeColor;
+  final LayerItemInteractions? interactions;
   final double strokeWidth;
   final double handleSize;
   final double handleHitSize;
@@ -146,6 +164,7 @@ class MusamiTextLayerTransformOverlay extends StatefulWidget {
 class _MusamiTextLayerTransformOverlayState
     extends State<MusamiTextLayerTransformOverlay> {
   _ResizeSession? _session;
+  _RotateSession? _rotateSession;
   int? _activePointer;
   PointerRoute? _pointerRoute;
   bool _isDisposing = false;
@@ -201,6 +220,7 @@ class _MusamiTextLayerTransformOverlayState
     _removePointerRoute();
     _setEditorDragBlock(false);
     _session = null;
+    _rotateSession = null;
 
     final editor = widget.editorKey.currentState;
     if (editor == null) return;
@@ -258,6 +278,7 @@ class _MusamiTextLayerTransformOverlayState
               ...TextTransformHandle.values
                   .where((h) => h.isCorner)
                   .map(_buildHandle),
+              _buildRotateHandle(),
             ],
           ),
         ),
@@ -287,6 +308,61 @@ class _MusamiTextLayerTransformOverlayState
     );
   }
 
+  /// Rotate knob above the top-center edge (D-114).
+  /// Prefer PIE's scale/rotate interactions when available for correct math.
+  Widget _buildRotateHandle() {
+    final hit = widget.handleHitSize;
+    final box = widget.info.childSize;
+    final left = (box.width / 2) - (hit / 2);
+    // Sit just above the top edge (stack uses Clip.none).
+    final top = -hit * 0.55;
+    final interactions = widget.interactions;
+    final knob = Center(
+      child: Container(
+        width: widget.handleSize + 6,
+        height: widget.handleSize + 6,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          border: Border.all(color: widget.strokeColor, width: 1.5),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.18),
+              blurRadius: 3,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        child: Icon(
+          Icons.rotate_right_rounded,
+          size: widget.handleSize,
+          color: widget.strokeColor,
+        ),
+      ),
+    );
+    return Positioned(
+      left: left,
+      top: top,
+      width: hit,
+      height: hit,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: interactions != null
+            ? Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: interactions.scaleRotateDown,
+                onPointerUp: interactions.scaleRotateUp,
+                child: knob,
+              )
+            : Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: _onRotateDown,
+                child: knob,
+              ),
+      ),
+    );
+  }
+
   void _onHandleDown(TextTransformHandle handle, PointerDownEvent event) {
     if (!mounted || _isDisposing) return;
     if (!_layer.interaction.enableScale) return;
@@ -296,6 +372,7 @@ class _MusamiTextLayerTransformOverlayState
     final liveLayer = _resolveLiveLayer();
     if (liveLayer == null) return;
 
+    _rotateSession = null;
     _activePointer = event.pointer;
     _pointerRoute = _handlePointerRoute;
     GestureBinding.instance.pointerRouter.addRoute(
@@ -338,15 +415,90 @@ class _MusamiTextLayerTransformOverlayState
     );
   }
 
+  void _onRotateDown(PointerDownEvent event) {
+    if (!mounted || _isDisposing) return;
+    if (!_layer.interaction.enableRotate && !_layer.interaction.enableScale) {
+      return;
+    }
+    final editor = _editor;
+    if (editor == null || !editor.mounted) return;
+
+    final liveLayer = _resolveLiveLayer();
+    if (liveLayer == null) return;
+
+    _session = null;
+    _activePointer = event.pointer;
+    _pointerRoute = _handlePointerRoute;
+    GestureBinding.instance.pointerRouter.addRoute(
+      event.pointer,
+      _pointerRoute!,
+    );
+    GestureManager.instance.stopPropagation();
+    _setEditorDragBlock(true);
+
+    editor.layerInteractionManager
+      ..enabledHitDetection = false
+      ..activeInteractionLayer = liveLayer
+      ..layerWasTransformed = true;
+
+    editor.addHistory(blockCaptureScreenshot: true);
+
+    final layerAfterHistory = _resolveLiveLayer();
+    if (layerAfterHistory == null) return;
+
+    final angle = _pointerAngleAroundLayer(event.position, layerAfterHistory);
+    _rotateSession = _RotateSession(
+      layerId: layerAfterHistory.id,
+      startRotation: layerAfterHistory.rotation,
+      startPointerAngle: angle,
+      startFlipX: layerAfterHistory.flipX,
+      startFlipY: layerAfterHistory.flipY,
+    );
+  }
+
+  double _pointerAngleAroundLayer(Offset globalPointer, TextLayer layer) {
+    final editor = _editor;
+    final viewer = editor?.interactiveViewer.currentState;
+    final scaleFactor = viewer?.scaleFactor ?? 1.0;
+    final viewOffset = viewer?.offset ?? Offset.zero;
+    // Layer offset is in editor/canvas space; map pointer into the same space.
+    final canvasPoint =
+        (globalPointer - viewOffset) / scaleFactor;
+    final center = layer.offset;
+    final delta = canvasPoint - center;
+    return math.atan2(delta.dy, delta.dx);
+  }
+
   void _handlePointerRoute(PointerEvent event) {
-    if (!mounted || _isDisposing || _session == null) return;
+    if (!mounted || _isDisposing) return;
     if (_activePointer != event.pointer) return;
 
     if (event is PointerMoveEvent) {
-      _onHandleMove(event);
+      if (_rotateSession != null) {
+        _onRotateMove(event);
+      } else if (_session != null) {
+        _onHandleMove(event);
+      }
     } else if (event is PointerUpEvent || event is PointerCancelEvent) {
       _finishSession();
     }
+  }
+
+  void _onRotateMove(PointerMoveEvent event) {
+    if (!mounted || _isDisposing || _rotateSession == null) return;
+    final editor = _editor;
+    if (editor == null || !editor.mounted) return;
+
+    final liveLayer = _resolveLiveLayer();
+    if (liveLayer == null) return;
+
+    final angle = _pointerAngleAroundLayer(event.position, liveLayer);
+    var delta = angle - _rotateSession!.startPointerAngle;
+    if (_rotateSession!.startFlipX != _rotateSession!.startFlipY) {
+      delta = -delta;
+    }
+    liveLayer.rotation = _rotateSession!.startRotation + delta;
+    _notifyLayerChanged(liveLayer);
   }
 
   void _onHandleMove(PointerMoveEvent event) {
@@ -613,6 +765,7 @@ class MusamiWidgetLayerTransformOverlay extends StatefulWidget {
 class _MusamiWidgetLayerTransformOverlayState
     extends State<MusamiWidgetLayerTransformOverlay> {
   _WidgetResizeSession? _session;
+  _RotateSession? _rotateSession;
   int? _activePointer;
   PointerRoute? _pointerRoute;
   bool _isDisposing = false;
@@ -666,6 +819,7 @@ class _MusamiWidgetLayerTransformOverlayState
     _removePointerRoute();
     _setEditorDragBlock(false);
     _session = null;
+    _rotateSession = null;
     if (!_isDisposing) _liveFrameSize.value = null;
 
     final editor = widget.editorKey.currentState;
@@ -689,7 +843,7 @@ class _MusamiWidgetLayerTransformOverlayState
 
   void _finishSession() {
     final editor = _editor;
-    final layerId = _session?.layerId;
+    final layerId = _session?.layerId ?? _rotateSession?.layerId;
     _cleanupSessionResources(notifyEditor: true);
     if (editor != null && layerId != null && editor.mounted) {
       editor.layerInteractionManager
@@ -755,11 +909,57 @@ class _MusamiWidgetLayerTransformOverlayState
                     ...TextTransformHandle.values
                         .where((h) => h.isCorner)
                         .map(_buildHandle),
+                    _buildRotateHandle(),
                     _buildLiveSizeBadge(),
                   ],
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Dedicated rotate knob above the top-center edge (same pattern as text).
+  Widget _buildRotateHandle() {
+    final hit = widget.handleHitSize;
+    final box = _contentBoxSize;
+    final left = (box.width / 2) - (hit / 2);
+    // Clip.none on the stack lets this sit above the frame without being cut.
+    final top = -hit * 0.55;
+    return Positioned(
+      left: left,
+      top: top,
+      width: hit,
+      height: hit,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: _onRotateDown,
+          child: Center(
+            child: Container(
+              width: widget.handleSize + 6,
+              height: widget.handleSize + 6,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: widget.strokeColor, width: 1.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.18),
+                    blurRadius: 3,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+              ),
+              child: Icon(
+                Icons.rotate_right_rounded,
+                size: widget.handleSize,
+                color: widget.strokeColor,
+              ),
+            ),
           ),
         ),
       ),
@@ -843,6 +1043,7 @@ class _MusamiWidgetLayerTransformOverlayState
     final liveLayer = _resolveLiveLayer();
     if (liveLayer == null) return;
 
+    _rotateSession = null;
     _activePointer = event.pointer;
     _pointerRoute = _handlePointerRoute;
     GestureBinding.instance.pointerRouter.addRoute(
@@ -883,6 +1084,62 @@ class _MusamiWidgetLayerTransformOverlayState
     if (mounted) setState(() {});
   }
 
+  void _onRotateDown(PointerDownEvent event) {
+    if (!mounted || _isDisposing) return;
+    if (!_layer.interaction.enableRotate && !_layer.interaction.enableScale) {
+      return;
+    }
+    final editor = _editor;
+    if (editor == null || !editor.mounted) return;
+
+    final liveLayer = _resolveLiveLayer();
+    if (liveLayer == null) return;
+
+    _session = null;
+    if (!_isDisposing) _liveFrameSize.value = null;
+    _activePointer = event.pointer;
+    _pointerRoute = _handlePointerRoute;
+    GestureBinding.instance.pointerRouter.addRoute(
+      event.pointer,
+      _pointerRoute!,
+    );
+    GestureManager.instance.stopPropagation();
+    _setEditorDragBlock(true);
+
+    editor.layerInteractionManager
+      ..enabledHitDetection = false
+      ..activeInteractionLayer = liveLayer
+      ..layerWasTransformed = true;
+
+    editor.addHistory(blockCaptureScreenshot: true);
+
+    final layerAfterHistory = _resolveLiveLayer();
+    if (layerAfterHistory == null) return;
+
+    editor.layerInteractionManager.selectedLayerId = layerAfterHistory.id;
+
+    final angle = _pointerAngleAroundLayer(event.position, layerAfterHistory);
+    _rotateSession = _RotateSession(
+      layerId: layerAfterHistory.id,
+      startRotation: layerAfterHistory.rotation,
+      startPointerAngle: angle,
+      startFlipX: layerAfterHistory.flipX,
+      startFlipY: layerAfterHistory.flipY,
+    );
+    if (mounted) setState(() {});
+  }
+
+  double _pointerAngleAroundLayer(Offset globalPointer, WidgetLayer layer) {
+    final editor = _editor;
+    final viewer = editor?.interactiveViewer.currentState;
+    final scaleFactor = viewer?.scaleFactor ?? 1.0;
+    final viewOffset = viewer?.offset ?? Offset.zero;
+    final canvasPoint = (globalPointer - viewOffset) / scaleFactor;
+    final center = layer.offset;
+    final delta = canvasPoint - center;
+    return math.atan2(delta.dy, delta.dx);
+  }
+
   /// On-canvas frame size with the selection chrome padding removed.
   ///
   /// [OverlayChildLayoutInfo.childSize] measures the layer content *plus* the
@@ -901,14 +1158,35 @@ class _MusamiWidgetLayerTransformOverlayState
   }
 
   void _handlePointerRoute(PointerEvent event) {
-    if (!mounted || _isDisposing || _session == null) return;
+    if (!mounted || _isDisposing) return;
     if (_activePointer != event.pointer) return;
 
     if (event is PointerMoveEvent) {
-      _onHandleMove(event);
+      if (_rotateSession != null) {
+        _onRotateMove(event);
+      } else if (_session != null) {
+        _onHandleMove(event);
+      }
     } else if (event is PointerUpEvent || event is PointerCancelEvent) {
       _finishSession();
     }
+  }
+
+  void _onRotateMove(PointerMoveEvent event) {
+    if (!mounted || _isDisposing || _rotateSession == null) return;
+    final editor = _editor;
+    if (editor == null || !editor.mounted) return;
+
+    final liveLayer = _resolveLiveLayer();
+    if (liveLayer == null) return;
+
+    final angle = _pointerAngleAroundLayer(event.position, liveLayer);
+    var delta = angle - _rotateSession!.startPointerAngle;
+    if (_rotateSession!.startFlipX != _rotateSession!.startFlipY) {
+      delta = -delta;
+    }
+    liveLayer.rotation = _rotateSession!.startRotation + delta;
+    _notifyLayerChanged(liveLayer);
   }
 
   void _onHandleMove(PointerMoveEvent event) {
@@ -1241,7 +1519,7 @@ class _SelectionBorderPainter extends CustomPainter {
   }
 }
 
-/// Default layer selection overlay (border + scale/rotate handle) for non-text layers.
+/// Default layer selection overlay (border + scale + rotate) for non-text layers.
 class MusamiDefaultLayerTransformOverlay extends StatelessWidget {
   const MusamiDefaultLayerTransformOverlay({
     super.key,
@@ -1257,6 +1535,26 @@ class MusamiDefaultLayerTransformOverlay extends StatelessWidget {
   final LayerItemInteractions interactions;
   final Color strokeColor;
   final double strokeWidth;
+
+  Widget _knob({required IconData icon, required double size}) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: strokeColor, width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 3,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Icon(icon, size: size * 0.55, color: strokeColor),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1286,6 +1584,25 @@ class MusamiDefaultLayerTransformOverlay extends StatelessWidget {
                 ),
               ),
               Positioned(
+                top: -14,
+                left: (childWidth / 2) - 14,
+                child: Listener(
+                  behavior: HitTestBehavior.translucent,
+                  onPointerDown: interactions.scaleRotateDown,
+                  onPointerUp: interactions.scaleRotateUp,
+                  child: Transform.rotate(
+                    angle: rotation,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: _knob(
+                        icon: Icons.rotate_right_rounded,
+                        size: 28,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
                 bottom: 0,
                 right: 0,
                 child: Listener(
@@ -1296,20 +1613,7 @@ class MusamiDefaultLayerTransformOverlay extends StatelessWidget {
                     angle: rotation,
                     child: MouseRegion(
                       cursor: SystemMouseCursors.click,
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: strokeColor, width: 1.5),
-                        ),
-                        child: Icon(
-                          Icons.open_with,
-                          size: 16,
-                          color: strokeColor,
-                        ),
-                      ),
+                      child: _knob(icon: Icons.open_in_full_rounded, size: 28),
                     ),
                   ),
                 ),

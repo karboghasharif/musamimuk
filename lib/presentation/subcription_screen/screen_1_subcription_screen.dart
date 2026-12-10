@@ -63,26 +63,25 @@ class _SubscriptionViewState extends State<_SubscriptionView> {
 
   Future<void> _openPaywall() async {
     await _runBusy(() async {
+      // Always try native StoreKit plans first on iOS so App Review sandbox
+      // works even when a RevenueCat Offering/Paywall is missing.
+      final openedNative = await _offerAppStorePlans();
+      if (openedNative) {
+        await _rc.refreshCustomerInfo();
+        return;
+      }
+
       if (!_rc.isConfigured) {
-        showAppToast(
-          'msg_subscription_unavailable'.tr,
-          type: ToastificationType.warning,
-        );
+        if (mounted) {
+          showAppToast(
+            'msg_subscription_unavailable'.tr,
+            type: ToastificationType.warning,
+          );
+        }
         return;
       }
       final result = await _rc.presentPaywall(onlyIfNeeded: true);
       if (!mounted) return;
-      if (result == PaywallResult.error || result == PaywallResult.notPresented) {
-        final handled = await _offerAppStorePlans();
-        if (!handled && mounted) {
-          showAppToast(
-            'msg_subscription_error'.tr,
-            type: ToastificationType.error,
-          );
-        }
-        await _rc.refreshCustomerInfo();
-        return;
-      }
       switch (result) {
         case PaywallResult.purchased:
         case PaywallResult.restored:
@@ -91,8 +90,8 @@ class _SubscriptionViewState extends State<_SubscriptionView> {
             type: ToastificationType.success,
           );
         case PaywallResult.cancelled:
-        case PaywallResult.notPresented:
           break;
+        case PaywallResult.notPresented:
         case PaywallResult.error:
           showAppToast(
             'msg_subscription_error'.tr,

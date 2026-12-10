@@ -36,6 +36,10 @@ class SessionManager {
   DateTime? _lastGuestPromptAt;
   DateTime? _lastInsufficientCoinsPromptAt;
 
+  /// While non-null and in the future, 401 session wipe is ignored so a
+  /// brand-new Apple/email login is not bounced back to Login by a racey probe.
+  DateTime? _loginGraceUntil;
+
   /// Presentation-layer hook that shows the "create a free account" prompt.
   /// Registered from the widget tree so this core class stays UI-agnostic.
   void Function(String message)? guestForbiddenHandler;
@@ -197,6 +201,19 @@ class SessionManager {
     _navigateToLogin();
   }
 
+  /// Call right after a successful login while post-login API warm-up runs.
+  void beginLoginGrace({Duration duration = const Duration(seconds: 8)}) {
+    _loginGraceUntil = DateTime.now().add(duration);
+  }
+
+  bool get _inLoginGrace {
+    final until = _loginGraceUntil;
+    if (until == null) return false;
+    if (DateTime.now().isBefore(until)) return true;
+    _loginGraceUntil = null;
+    return false;
+  }
+
   /// Called globally on 401 (and auth-related 403) responses.
   ///
   /// Prefer [confirmSessionExpired] from the Dio interceptor so a single
@@ -207,6 +224,7 @@ class SessionManager {
     bool showMessage = true,
   }) async {
     if (_handlingExpiry) return;
+    if (_inLoginGrace) return;
     if (isOnAuthScreen() && !PrefUtils().isLoggedIn()) return;
 
     _handlingExpiry = true;
@@ -380,6 +398,17 @@ class SessionManager {
 
   /// Navigate to the intended page after login, or Home by default.
   Future<void> navigateAfterLogin() async {
+    beginLoginGrace();
+    if (!PrefUtils().isLoggedIn()) {
+      if (!_handlingExpiry) {
+        _showToast(
+          AppLocalization.translate('msg_sign_in_required'),
+          ToastificationType.warning,
+        );
+      }
+      return;
+    }
+
     final pending = takePendingNavigation();
     final route = pending?.route;
     if (route != null &&
@@ -397,11 +426,15 @@ class SessionManager {
     }
 
     await _enterWorkModeForPrintProfile();
-    final home = switch (PrefUtils().getWorkMode()) {
-      PrefUtils.workModeShop => AppRoutes.printShopHomeScreen,
-      PrefUtils.workModeRider => AppRoutes.printRiderHomeScreen,
-      _ => AppRoutes.screen1HomeScreen,
-    };
+    // Prefer Design home after a fresh social login so iPad/iPhone review
+    // never lands on a gated print hub without a verified session.
+    final home = PrefUtils().isLoggedIn()
+        ? switch (PrefUtils().getWorkMode()) {
+            PrefUtils.workModeShop => AppRoutes.printShopHomeScreen,
+            PrefUtils.workModeRider => AppRoutes.printRiderHomeScreen,
+            _ => AppRoutes.screen1HomeScreen,
+          }
+        : AppRoutes.screen1HomeScreen;
     await NavigatorService.pushNamedAndRemoveUntil(
       home,
       routePredicate: false,

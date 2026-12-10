@@ -27,6 +27,11 @@ class Screen0LoginScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocListener<Screen0LoginBloc, Screen0LoginState>(
+      listenWhen: (prev, curr) =>
+          (!prev.loginSuccess && curr.loginSuccess) ||
+          (curr.loginError != null &&
+              curr.loginError!.isNotEmpty &&
+              curr.loginError != prev.loginError),
       listener: (context, state) {
         if (state.loginSuccess) {
           SessionManager.instance.navigateAfterLogin();

@@ -1,6 +1,3 @@
-import 'dart:io' show Platform;
-
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../../core/app_export.dart';
 
@@ -171,32 +168,30 @@ class Screen15MenuBarDraweritem extends StatelessWidget {
                 ],
               ),
             ),
-            if (kIsWeb || !Platform.isIOS) ...[
-              SizedBox(height: 41.v),
-              Padding(
-                padding: EdgeInsets.only(left: 16.h),
-                child: Row(
-                  children: [
-                    CustomImageView(
-                      imagePath: ImageConstant.imgStarSvgrepoCom,
-                      height: 27.adaptSize,
-                      width: 27.adaptSize,
+            SizedBox(height: 41.v),
+            Padding(
+              padding: EdgeInsets.only(left: 16.h),
+              child: Row(
+                children: [
+                  CustomImageView(
+                    imagePath: ImageConstant.imgStarSvgrepoCom,
+                    height: 27.adaptSize,
+                    width: 27.adaptSize,
+                  ),
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left: 25.h,
+                      top: 5.v,
                     ),
-                    Padding(
-                      padding: EdgeInsets.only(
-                        left: 25.h,
-                        top: 5.v,
-                      ),
-                      child: Text(
-                        "lbl_rate_app".tr,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                    )
-                  ],
-                ),
+                    child: Text(
+                      "lbl_rate_app".tr,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  )
+                ],
               ),
-              SizedBox(height: 39.v),
-            ],
+            ),
+            SizedBox(height: 39.v),
             Padding(
               padding: EdgeInsets.only(left: 19.h),
               child: Row(

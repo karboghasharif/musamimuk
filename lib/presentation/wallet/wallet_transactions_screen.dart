@@ -118,14 +118,54 @@ class _TxnTile extends StatelessWidget {
 
   final WalletTransaction tx;
 
+  bool get _debit {
+    if (tx.type == 'spend') return true;
+    if (tx.type == 'earn' ||
+        tx.type == 'purchase' ||
+        tx.type == 'grant' ||
+        tx.type == 'refund') {
+      return false;
+    }
+    return tx.amount < 0;
+  }
+
+  String _title() {
+    const features = <String, String>{
+      'ai.openai.editor': 'lbl_wallet_ai_editor',
+      'ai.openai.images': 'lbl_wallet_ai_images',
+      'ai.openai.upscale': 'lbl_wallet_ai_upscale',
+      'ai.openai.inpaint': 'lbl_wallet_ai_inpaint',
+      'ai.gemini.editor': 'lbl_wallet_ai_gemini',
+      'ai.grok.editor': 'lbl_wallet_ai_grok',
+      'remove_background': 'lbl_wallet_remove_bg',
+    };
+    final feature = tx.feature?.trim() ?? '';
+    final key = features[feature];
+    if (key != null) return key.tr;
+    if (tx.description.trim().isNotEmpty && !tx.description.contains('.')) {
+      return tx.description.trim();
+    }
+    if (feature.isNotEmpty) {
+      return feature.replaceAll('.', ' · ').replaceAll('_', ' ');
+    }
+    return tx.type;
+  }
+
+  String _when() {
+    final raw = tx.createdAt?.trim() ?? '';
+    if (raw.isEmpty) return '';
+    final relative = formatRelativeTimestamp(raw);
+    return relative.isEmpty ? raw : relative;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final credit = tx.amount >= 0;
+    final debit = _debit;
     final amountColor =
-        credit ? const Color(0xFF4ADE80) : const Color(0xFFF87171);
-    final title = tx.description.isNotEmpty
-        ? tx.description
-        : (tx.feature?.isNotEmpty == true ? tx.feature! : tx.type);
+        debit ? const Color(0xFFF87171) : const Color(0xFF4ADE80);
+    final title = _title();
+    final when = _when();
+    final shown = tx.amount.abs();
 
     return Container(
       padding: EdgeInsets.all(AppDs.space3.h),
@@ -136,7 +176,7 @@ class _TxnTile extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            credit ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
+            debit ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
             color: amountColor,
             size: 22.adaptSize,
           ),
@@ -152,9 +192,9 @@ class _TxnTile extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
-                if (tx.createdAt != null && tx.createdAt!.isNotEmpty)
+                if (when.isNotEmpty)
                   AppText(
-                    tx.createdAt!,
+                    when,
                     variant: AppTextVariant.caption,
                     color: AppDs.textOnDarkSecondary,
                   ),
@@ -162,7 +202,7 @@ class _TxnTile extends StatelessWidget {
             ),
           ),
           AppText(
-            '${credit ? '+' : ''}${tx.amount}',
+            '${debit ? '−' : '+'}$shown',
             variant: AppTextVariant.title,
             color: amountColor,
           ),

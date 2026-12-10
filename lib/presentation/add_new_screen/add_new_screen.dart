@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:arabic_font/arabic_font.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
@@ -1327,6 +1328,127 @@ class _AddNewScreenState extends State<AddNewScreen>
 
   int? get _effectiveDesignId => widget.designId ?? _persistedDesignId;
 
+  /// Quietly persists the current canvas so print settings can open (D-034).
+  Future<int?> _ensureDesignPersistedForPrint() async {
+    final existing = _effectiveDesignId;
+    if (existing != null) return existing;
+    if (_isSavingDesign) return null;
+
+    final bloc = _addNewBloc ?? context.read<AddNewBloc>();
+    final editor = bloc.state.editorKey?.currentState;
+    if (editor == null) return null;
+
+    _isSavingDesign = true;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      useRootNavigator: true,
+      builder: (dialogContext) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: Row(
+            children: [
+              SizedBox(
+                width: 28.adaptSize,
+                height: 28.adaptSize,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              SizedBox(width: 20.h),
+              Expanded(
+                child: Text(
+                  'msg_uploading_design'.tr,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: const Color(0xFF1A1A1A),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    try {
+      var imageBytes = await editor.captureEditorImage();
+      if (!mounted) return null;
+      if (imageBytes.isEmpty) {
+        imageBytes = await _solidPagePng(
+          (bloc.state.selectedwidth ?? widget.width).round(),
+          (bloc.state.selectedheight ?? widget.height).round(),
+          bloc.state.selectedBgColor ?? Colors.white,
+        );
+      }
+      if (imageBytes.isEmpty) return null;
+      final designData = await _exportPersistableDesignData(editor);
+      if (!mounted) return null;
+      final w = (bloc.state.selectedwidth ?? widget.width).round();
+      final h = (bloc.state.selectedheight ?? widget.height).round();
+      final encoded = await encodeDesignForUpload(
+        imageBytes,
+        width: w,
+        height: h,
+        type: DesignExportFileType.png,
+        jpgQuality: 92,
+      );
+      if (!mounted || encoded == null) return null;
+
+      final title = widget.presetName.trim().isNotEmpty
+          ? widget.presetName.trim()
+          : 'Print design';
+      final assetIds = <String>{
+        ...widget.generatedAssetIds,
+        ...EditorAiAssetRegistry.collect(editor),
+      }.toList(growable: false);
+      final result = await DesignRepository().saveDesign(
+        imageBytes: encoded,
+        width: w,
+        height: h,
+        title: title,
+        visibility: 'private',
+        filename: DesignExportFileType.png.uploadFilename,
+        designData: designData,
+        assetIds: assetIds,
+      );
+      if (result is SaveDesignSuccess) {
+        final parsedId = int.tryParse(result.id);
+        if (parsedId != null) {
+          _persistedDesignId = parsedId;
+        }
+        return parsedId;
+      }
+      if (result is SaveDesignFailure) {
+        showAppToast(result.message, type: ToastificationType.error);
+      }
+      return null;
+    } catch (_) {
+      showAppToast('msg_export_failed'.tr, type: ToastificationType.error);
+      return null;
+    } finally {
+      _isSavingDesign = false;
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+    }
+  }
+
+  Future<Uint8List> _solidPagePng(int width, int height, Color color) async {
+    final w = width.clamp(1, 8192);
+    final h = height.clamp(1, 8192);
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()));
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+      Paint()..color = color.a <= 0 ? Colors.white : color,
+    );
+    final image = await recorder.endRecording().toImage(w, h);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    return bytes?.buffer.asUint8List() ?? Uint8List(0);
+  }
+
   Future<void> _openPrintMyDesign() async {
     if (PrefUtils().isGuestAccount()) {
       await showGuestUpgradePrompt('msg_print_guest_locked'.tr);
@@ -1338,7 +1460,8 @@ class _AddNewScreenState extends State<AddNewScreen>
       );
       return;
     }
-    final designId = _effectiveDesignId;
+    final designId = await _ensureDesignPersistedForPrint();
+    if (!mounted) return;
     if (designId == null) {
       showAppToast('msg_print_save_first'.tr, type: ToastificationType.warning);
       return;
@@ -1975,6 +2098,46 @@ class _AddNewScreenState extends State<AddNewScreen>
                                         importUserFont(setSheetState),
                                   ),
                                 ),
+                                // Bundled Arabic (Cairo) + curated English so
+                                // layer Fonts works even when API fonts fail.
+                                Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    AppDs.space4.h,
+                                    0,
+                                    AppDs.space4.h,
+                                    AppDs.space2.v,
+                                  ),
+                                  child: _LayerCuratedFontRows(
+                                    theme: theme,
+                                    query: query,
+                                    onApplyStyle: (style, {String? package}) {
+                                      final live = liveLayer() ?? layer;
+                                      final nextStyle = musamiTextStyleWithFont(
+                                        baseStyleFor(live),
+                                        fontFamily: style.fontFamily,
+                                        fontFamilyFallback: const <String>[],
+                                        fontPackage: package,
+                                        fontWeight: style.fontWeight,
+                                        fontStyle: style.fontStyle,
+                                      );
+                                      final updated = copyTextLayer(
+                                        live,
+                                        textStyle: nextStyle,
+                                      );
+                                      editor.applyTextLayerChanges(
+                                        live,
+                                        updated,
+                                      );
+                                      editor.setState(() {});
+                                      setSheetState(
+                                        () => selectedFamily = style.fontFamily,
+                                      );
+                                      if (context.mounted) {
+                                        Navigator.pop(context);
+                                      }
+                                    },
+                                  ),
+                                ),
                                 Padding(
                                   padding: EdgeInsets.fromLTRB(
                                     AppDs.space4.h,
@@ -1994,6 +2157,22 @@ class _AddNewScreenState extends State<AddNewScreen>
                                     ),
                                   ),
                                 ),
+                                if (!hasCustomFonts && !fontLibrary.isLoading)
+                                  Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      AppDs.space4.h,
+                                      0,
+                                      AppDs.space4.h,
+                                      AppDs.space2.v,
+                                    ),
+                                    child: Text(
+                                      fontLibrary.error ??
+                                          'msg_custom_fonts_empty'.tr,
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color: Colors.white70,
+                                      ),
+                                    ),
+                                  ),
                                 Padding(
                                   padding: EdgeInsets.fromLTRB(
                                     AppDs.space4.h,
@@ -2080,15 +2259,23 @@ class _AddNewScreenState extends State<AddNewScreen>
                                         itemBuilder: (ctx, i) {
                                           final fontName = filtered[i];
                                           final live = liveLayer() ?? layer;
-                                          final previewStyle =
-                                              GoogleFonts.getFont(
-                                            fontName,
-                                            textStyle: baseStyleFor(live)
+                                          TextStyle previewStyle;
+                                          try {
+                                            previewStyle = GoogleFonts.getFont(
+                                              fontName,
+                                              textStyle: baseStyleFor(live)
+                                                  .copyWith(
+                                                fontSize: 18.fSize,
+                                                color: Colors.white,
+                                              ),
+                                            );
+                                          } catch (_) {
+                                            previewStyle = baseStyleFor(live)
                                                 .copyWith(
                                               fontSize: 18.fSize,
                                               color: Colors.white,
-                                            ),
-                                          );
+                                            );
+                                          }
 
                                           return Material(
                                             color: Colors.white.withValues(
@@ -2820,20 +3007,61 @@ class _AddNewScreenState extends State<AddNewScreen>
     }
 
     double currentStrokeWidth(TextLayer layer) {
+      if (layer.outlineWidth > 0) return layer.outlineWidth;
       final raw = layer.meta?[kMusamiTextOutlineWidthMetaKey];
       return raw is num ? raw.toDouble() : 0;
     }
 
     Color? currentStrokeColor(TextLayer layer) {
+      if (layer.outlineWidth > 0) return layer.outlineColor;
       final raw = layer.meta?[kMusamiTextOutlineColorMetaKey];
       return raw is int ? musamiColorFromArgb32(raw) : null;
+    }
+
+    void _reselectTextLayer(String layerId) {
+      final live = editor.activeLayers.cast<TextLayer?>().firstWhere(
+        (layer) => layer?.id == layerId,
+        orElse: () => null,
+      );
+      if (live == null) return;
+      final mgr = editor.layerInteractionManager;
+      mgr.clearSelectedLayers();
+      mgr.addSelectedLayer(live.id);
+      mgr.selectedLayerId = live.id;
+      context.read<AddNewBloc>().add(
+        EditorSelectionChangedEvent(
+          selectedElementId: live.id,
+          selectedElementType: 'text',
+        ),
+      );
+    }
+
+    TextStyle _styleWithOutline(
+      TextLayer layer, {
+      required double width,
+      required Color color,
+    }) {
+      final base = layer.textStyle ?? TextStyle(color: layer.color);
+      if (width <= 0) {
+        return base.copyWith(shadows: const <Shadow>[]);
+      }
+      return base.copyWith(shadows: musamiOutlineShadows(color, width));
     }
 
     void applyStrokeWidth(double width) {
       final l = selectedTextLayer();
       if (l == null) return;
+      final layerId = l.id;
       if (width <= 0) {
+        final clearedStyle = _styleWithOutline(
+          l,
+          width: 0,
+          color: const Color(0xFF000000),
+        );
         final updated = l.copyWith(
+          textStyle: clearedStyle,
+          color: clearedStyle.color ?? l.color,
+          outlineWidth: 0,
           meta: mergeTextMeta(
             l,
             removeKeys: const [
@@ -2843,11 +3071,17 @@ class _AddNewScreenState extends State<AddNewScreen>
           ),
         );
         editor.applyTextLayerChanges(l, updated);
+        _reselectTextLayer(layerId);
         editor.setState(() {});
         return;
       }
       final c = currentStrokeColor(l) ?? const Color(0xFF000000);
+      final outlined = _styleWithOutline(l, width: width, color: c);
       final updated = l.copyWith(
+        textStyle: outlined,
+        color: outlined.color ?? l.color,
+        outlineWidth: width,
+        outlineColor: c,
         meta: mergeTextMeta(
           l,
           set: {
@@ -2857,15 +3091,22 @@ class _AddNewScreenState extends State<AddNewScreen>
         ),
       );
       editor.applyTextLayerChanges(l, updated);
+      _reselectTextLayer(layerId);
       editor.setState(() {});
     }
 
     void applyStrokeColor(Color color) {
       final l = selectedTextLayer();
       if (l == null) return;
+      final layerId = l.id;
       final w = currentStrokeWidth(l);
       final nextW = w <= 0 ? 1.5 : w;
+      final outlined = _styleWithOutline(l, width: nextW, color: color);
       final updated = l.copyWith(
+        textStyle: outlined,
+        color: outlined.color ?? l.color,
+        outlineWidth: nextW,
+        outlineColor: color,
         meta: mergeTextMeta(
           l,
           set: {
@@ -2875,6 +3116,7 @@ class _AddNewScreenState extends State<AddNewScreen>
         ),
       );
       editor.applyTextLayerChanges(l, updated);
+      _reselectTextLayer(layerId);
       editor.setState(() {});
     }
 
@@ -5789,6 +6031,12 @@ class _AddNewScreenState extends State<AddNewScreen>
         textEditor: I18nTextEditor(
           inputHintText: 'lbl_text_editor_hint_ltr'.tr,
         ),
+        various: I18nVarious(
+          closeEditorWarningTitle: 'lbl_close_editor_title'.tr,
+          closeEditorWarningMessage: 'lbl_close_editor_message'.tr,
+          closeEditorWarningConfirmBtn: 'lbl_ok'.tr,
+          closeEditorWarningCancelBtn: 'lbl_cancel'.tr,
+        ),
       ),
       stateHistory: StateHistoryConfigs(initStateHistory: redesignImport),
       imageGeneration: redesignImport != null
@@ -5946,6 +6194,7 @@ class _AddNewScreenState extends State<AddNewScreen>
                     layer: layer,
                     editorKey: editorKey,
                     strokeColor: strokeColor,
+                    interactions: interactions,
                   ),
                 ),
               );
@@ -8068,6 +8317,171 @@ class _TransparentBgStatusBar extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Curated Arabic (Cairo) + English Google fonts for the layer Fonts sheet.
+class _LayerCuratedFontRows extends StatelessWidget {
+  const _LayerCuratedFontRows({
+    required this.theme,
+    required this.query,
+    required this.onApplyStyle,
+  });
+
+  final ThemeData theme;
+  final String query;
+  final void Function(TextStyle style, {String? package}) onApplyStyle;
+
+  bool _match(String label) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return label.toLowerCase().contains(q);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final arabic = kMusamiArabicFontPackageFonts
+        .where((e) => _match(e.label))
+        .toList(growable: false);
+    final english = kMusamiGoogleEnglishFonts
+        .where((e) => _match(e.label))
+        .toList(growable: false);
+    if (arabic.isEmpty && english.isEmpty) return const SizedBox.shrink();
+
+    Widget row({
+      required String title,
+      required int count,
+      required NullableIndexedWidgetBuilder builder,
+    }) {
+      if (count <= 0) return const SizedBox.shrink();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            title,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          SizedBox(height: 6.v),
+          SizedBox(
+            height: 56.v,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: count,
+              separatorBuilder: (_, _) => SizedBox(width: 8.h),
+              itemBuilder: builder,
+            ),
+          ),
+          SizedBox(height: 8.v),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        row(
+          title: 'lbl_text_editor_fonts_arabic'.tr,
+          count: arabic.length,
+          builder: (context, i) {
+            final e = arabic[i];
+            return _LayerFontChip(
+              theme: theme,
+              label: e.label,
+              preview: ArabicTextStyle(
+                arabicFont: e.familyId,
+                fontSize: 16.fSize,
+                color: Colors.white,
+              ),
+              direction: TextDirection.rtl,
+              sample: 'نص',
+              onTap: () => onApplyStyle(
+                ArabicTextStyle(arabicFont: e.familyId),
+                package: ArabicThemeData.package,
+              ),
+            );
+          },
+        ),
+        row(
+          title: 'lbl_text_editor_fonts_english'.tr,
+          count: english.length,
+          builder: (context, i) {
+            final e = english[i];
+            return _LayerFontChip(
+              theme: theme,
+              label: e.label,
+              preview: e.build().copyWith(
+                fontSize: 16.fSize,
+                color: Colors.white,
+              ),
+              direction: TextDirection.ltr,
+              sample: 'Aa',
+              onTap: () => onApplyStyle(e.build()),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _LayerFontChip extends StatelessWidget {
+  const _LayerFontChip({
+    required this.theme,
+    required this.label,
+    required this.preview,
+    required this.direction,
+    required this.sample,
+    required this.onTap,
+  });
+
+  final ThemeData theme;
+  final String label;
+  final TextStyle preview;
+  final TextDirection direction;
+  final String sample;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(10.adaptSize),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10.adaptSize),
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 10.h, vertical: 4.v),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                sample,
+                style: preview,
+                textDirection: direction,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              SizedBox(height: 2.v),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 9.fSize,
+                  color: Colors.white.withValues(alpha: 0.7),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

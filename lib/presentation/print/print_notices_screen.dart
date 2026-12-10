@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:toastification/toastification.dart';
+
 import '../../core/app_export.dart';
+import '../../core/utils/app_toast.dart';
 import '../../data/models/print_models.dart';
 import '../../data/repositories/print_repository.dart';
 import 'print_live.dart';
@@ -67,15 +70,32 @@ class _PrintNoticesScreenState extends State<PrintNoticesScreen> {
     });
   }
 
-  void _openHref(PrintNotice notice) {
+  Future<int> _orderIdForNumber(int number, {required bool shop}) async {
+    final result = shop ? await _repo.shopOrders() : await _repo.myOrders();
+    if (result is! PrintSuccess<List<PrintOrder>>) return 0;
+    for (final order in result.data) {
+      if (order.number == number) return order.id;
+    }
+    return 0;
+  }
+
+  Future<void> _openHref(PrintNotice notice) async {
     final href = notice.href ?? '';
     final mode = PrefUtils().getWorkMode();
     final isShop = mode == PrefUtils.workModeShop;
     final isRider = mode == PrefUtils.workModeRider;
 
     final orderMatch = RegExp(r'/print/orders/(\d+)').firstMatch(href);
-    if (orderMatch != null) {
-      final orderId = int.tryParse(orderMatch.group(1)!) ?? 0;
+    var orderId = int.tryParse(orderMatch?.group(1) ?? '') ?? 0;
+    if (orderId <= 0) {
+      final numberMatch =
+          RegExp(r'#(\d+)').firstMatch('${notice.title} ${notice.body}');
+      final number = int.tryParse(numberMatch?.group(1) ?? '') ?? 0;
+      if (number > 0) {
+        orderId = await _orderIdForNumber(number, shop: isShop);
+      }
+    }
+    if (orderId > 0) {
       if (isShop) {
         NavigatorService.pushNamed(
           AppRoutes.printShopOrderDetailScreen,
@@ -87,6 +107,14 @@ class _PrintNoticesScreenState extends State<PrintNoticesScreen> {
           arguments: {'orderId': orderId},
         );
       }
+      return;
+    }
+    if (RegExp(r'#\d+').hasMatch('${notice.title} ${notice.body}')) {
+      if (!mounted) return;
+      showAppToast(
+        'msg_print_order_unavailable'.tr,
+        type: ToastificationType.warning,
+      );
       return;
     }
     if (href.contains('/print/rider') || isRider) {

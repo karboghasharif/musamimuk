@@ -1282,6 +1282,42 @@ class PrintRepository {
     }
   }
 
+  Future<PrintResult<PrintShopSummary>> uploadShopLogo({
+    required String imagePath,
+  }) async {
+    try {
+      final form = FormData();
+      form.files.add(
+        MapEntry(
+          'image',
+          await MultipartFile.fromFile(
+            imagePath,
+            filename: imagePath.split('/').last,
+          ),
+        ),
+      );
+      final response = await _dio.post<Map<String, dynamic>>(
+        'print/shop/me/logo',
+        data: form,
+        options: _kycMultipartOptions,
+      );
+      return _parseShop(response.data, 'Unable to update shop logo.');
+    } on DioException catch (e) {
+      return PrintFailure(apiMessageFromDioException(e));
+    }
+  }
+
+  Future<PrintResult<PrintShopSummary>> deleteShopLogo() async {
+    try {
+      final response = await _dio.delete<Map<String, dynamic>>(
+        'print/shop/me/logo',
+      );
+      return _parseShop(response.data, 'Unable to remove shop logo.');
+    } on DioException catch (e) {
+      return PrintFailure(apiMessageFromDioException(e));
+    }
+  }
+
   Future<PrintResult<PrintShopSummary>> addShopPortfolio({
     required String imagePath,
     String? title,
@@ -1314,6 +1350,36 @@ class PrintRepository {
         );
       }
       return PrintSuccess(PrintShopSummary.fromJson(map));
+    } on DioException catch (e) {
+      return PrintFailure(apiMessageFromDioException(e));
+    }
+  }
+
+  Future<PrintResult<PrintShopSummary>> replaceShopPortfolio({
+    required int itemId,
+    required String imagePath,
+    String? title,
+  }) async {
+    try {
+      final form = FormData();
+      if (title != null && title.trim().isNotEmpty) {
+        form.fields.add(MapEntry('title', title.trim()));
+      }
+      form.files.add(
+        MapEntry(
+          'image',
+          await MultipartFile.fromFile(
+            imagePath,
+            filename: imagePath.split('/').last,
+          ),
+        ),
+      );
+      final response = await _dio.post<Map<String, dynamic>>(
+        'print/shop/me/portfolio/$itemId',
+        data: form,
+        options: _kycMultipartOptions,
+      );
+      return _parseShop(response.data, 'Unable to update portfolio photo.');
     } on DioException catch (e) {
       return PrintFailure(apiMessageFromDioException(e));
     }
@@ -1456,6 +1522,8 @@ class PrintRepository {
       return PrintSuccess(PrintOrder.fromJson(map));
     } on DioException catch (e) {
       return PrintFailure(apiMessageFromDioException(e));
+    } catch (_) {
+      return PrintFailure('Unable to open this order.');
     }
   }
 

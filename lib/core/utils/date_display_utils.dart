@@ -7,17 +7,19 @@ String formatContestDateRangeDisplay(String? start, String? end) {
   final endTrim = end?.trim() ?? '';
   if (startTrim.isEmpty && endTrim.isEmpty) return '';
 
-  DateTime? parseLocal(String raw) {
+  DateTime? parseUtcDay(String raw) {
     if (raw.isEmpty) return null;
     try {
-      return DateTime.parse(raw).toLocal();
+      // Contest end is an absolute UTC instant. Local Riyadh time turns
+      // 30 Dec 23:59 UTC into 31 Dec, so the calendar day stays in UTC.
+      return DateTime.parse(raw).toUtc();
     } catch (_) {
       return null;
     }
   }
 
-  final s = parseLocal(startTrim);
-  final e = parseLocal(endTrim);
+  final s = parseUtcDay(startTrim);
+  final e = parseUtcDay(endTrim);
 
   String full(DateTime d) => DateFormat('d MMM yyyy').format(d);
 

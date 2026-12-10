@@ -108,6 +108,16 @@ class _CoinStoreBodyState extends State<_CoinStoreBody> {
     final bloc = context.read<WalletBloc>();
     if (bloc.state.isPurchasing) return;
 
+    // Prefer a store-backed package Buy when RevenueCat's coins offering is
+    // missing — App Review sandbox still works via StoreKit.
+    final packages = bloc.state.packages;
+    if (packages.isNotEmpty &&
+        (!RevenueCatService.instance.isConfigured ||
+            await RevenueCatService.instance.getCoinsOffering() == null)) {
+      bloc.add(WalletBuyPackageEvent(packages.first));
+      return;
+    }
+
     setState(() => _openingPaywall = true);
     try {
       final result = await RevenueCatService.instance.presentCoinsPaywall(
@@ -124,12 +134,15 @@ class _CoinStoreBodyState extends State<_CoinStoreBody> {
         },
       );
       if (!mounted) return;
-      if (result == PaywallResult.error &&
-          context.read<WalletBloc>().state.packages.isEmpty) {
-        showAppToast(
-          'msg_coin_paywall_error'.tr,
-          type: ToastificationType.error,
-        );
+      if (result == PaywallResult.error) {
+        if (packages.isNotEmpty) {
+          bloc.add(WalletBuyPackageEvent(packages.first));
+        } else {
+          showAppToast(
+            'msg_coin_paywall_error'.tr,
+            type: ToastificationType.error,
+          );
+        }
       }
       bloc.add(const WalletRefreshEvent());
     } finally {

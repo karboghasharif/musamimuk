@@ -44,6 +44,7 @@ class _CanvasResizeSizePanelState extends State<CanvasResizeSizePanel> {
   late final TextEditingController _hCtrl;
   late CanvasUnitDimensions _dims;
   bool _dirty = false;
+  bool _sliderDrag = false;
 
   @override
   void initState() {
@@ -122,14 +123,24 @@ class _CanvasResizeSizePanelState extends State<CanvasResizeSizePanel> {
     ];
   }
 
+  /// Draft from the fields while typing. Do not rewrite in-range keystrokes
+  /// (typing `900` must not snap to max). Only push an over-max value back into
+  /// the controllers; empty/partial input is left alone until Apply.
   void _syncFromText() {
     final w = double.tryParse(_wCtrl.text.trim());
     final h = double.tryParse(_hCtrl.text.trim());
-    if (w == null || h == null) return;
+    if (w == null && h == null) return;
     setState(() {
-      _dims.setDisplaySize(w, h);
-      _clampPixels();
-      _syncTextFromDimensions();
+      final nextW = w ?? _dims.widthDisplay;
+      final nextH = h ?? _dims.heightDisplay;
+      _dims.setDisplaySize(nextW, nextH);
+      final maxW = widget.maxWidthPx;
+      final maxH = widget.maxHeightPx;
+      final overMax = _dims.widthPx > maxW || _dims.heightPx > maxH;
+      if (overMax) {
+        _clampPixels();
+        _syncTextFromDimensions();
+      }
       _dirty = true;
     });
   }
@@ -385,6 +396,7 @@ class _CanvasResizeSizePanelState extends State<CanvasResizeSizePanel> {
               maxDisplay: maxDisplayW,
               enabled: !applying,
               onChanged: (value) {
+                if (!_sliderDrag) return;
                 setState(() {
                   _dims.setDisplaySize(value, _dims.heightDisplay);
                   _clampPixels();
@@ -401,6 +413,7 @@ class _CanvasResizeSizePanelState extends State<CanvasResizeSizePanel> {
               maxDisplay: maxDisplayH,
               enabled: !applying,
               onChanged: (value) {
+                if (!_sliderDrag) return;
                 setState(() {
                   _dims.setDisplaySize(_dims.widthDisplay, value);
                   _clampPixels();
@@ -468,7 +481,7 @@ class _CanvasResizeSizePanelState extends State<CanvasResizeSizePanel> {
             ),
             const Spacer(),
             Text(
-              '${CanvasUnitUtils.formatValue(clamped, _dims.unit)} ${_dims.unit}',
+              '${CanvasUnitUtils.formatValue(displayValue, _dims.unit)} ${_dims.unit}',
               style: theme.textTheme.labelMedium?.copyWith(
                 color: _ink,
                 fontWeight: FontWeight.w700,
@@ -492,6 +505,8 @@ class _CanvasResizeSizePanelState extends State<CanvasResizeSizePanel> {
             value: clamped,
             min: min,
             max: safeMax,
+            onChangeStart: enabled ? (_) => _sliderDrag = true : null,
+            onChangeEnd: enabled ? (_) => _sliderDrag = false : null,
             onChanged: enabled ? onChanged : null,
           ),
         ),

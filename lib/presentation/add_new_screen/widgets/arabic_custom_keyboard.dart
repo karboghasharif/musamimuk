@@ -13,6 +13,9 @@ const List<({String mark, String nameKey})> kArabicTashkeelaKeys = [
   (mark: '\u064B', nameKey: 'lbl_tashkeela_tanwin_fath'),
   (mark: '\u064D', nameKey: 'lbl_tashkeela_tanwin_kasr'),
   (mark: '\u064C', nameKey: 'lbl_tashkeela_tanwin_damm'),
+  // Maddah (U+0653) and dagger alef (U+0670) — required by editor QA D-106.
+  (mark: '\u0653', nameKey: 'lbl_tashkeela_maddah'),
+  (mark: '\u0670', nameKey: 'lbl_tashkeela_superscript_alef'),
 ];
 
 /// Arabic diacritics (tashkeela) — inserted at the caret; letters use system keyboard.

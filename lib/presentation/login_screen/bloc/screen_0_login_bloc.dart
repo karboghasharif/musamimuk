@@ -71,6 +71,8 @@ class Screen0LoginBloc extends Bloc<Screen0LoginEvent, Screen0LoginState> {
     if (result.data.user != null) {
       await prefs.setUserSession(result.data.user!.toJson());
     }
+    // Block 401 session-wipe races while the first authenticated calls warm up.
+    SessionManager.instance.beginLoginGrace();
     syncWalletAfterAuth(walletFromAuth: result.data.wallet);
     syncPrintOpenOrdersAfterAuth();
     NotificationInboxController.instance.start();
@@ -78,6 +80,13 @@ class Screen0LoginBloc extends Bloc<Screen0LoginEvent, Screen0LoginState> {
     syncRevenueCatAfterAuth();
     // ignore: unawaited_futures
     syncPushTokenAfterAuth();
+  }
+
+  /// Apple identity tokens are JWTs (`header.payload.sig`). Reject opaque
+  /// authorization codes early so we never post junk that 500s the API.
+  bool _looksLikeJwt(String token) {
+    final parts = token.split('.');
+    return parts.length == 3 && parts.every((p) => p.isNotEmpty);
   }
 
   @override
@@ -353,7 +362,11 @@ class Screen0LoginBloc extends Bloc<Screen0LoginEvent, Screen0LoginState> {
       );
 
       final identityToken = credential.identityToken?.trim() ?? '';
-      if (identityToken.isEmpty) {
+      if (identityToken.isEmpty || !_looksLikeJwt(identityToken)) {
+        debugPrint(
+          'AppleSignIn: missing/invalid identity token '
+          '(len=${identityToken.length}, parts=${identityToken.split('.').length})',
+        );
         emit(
           state.copyWith(
             isLoadingApple: false,
@@ -380,6 +393,15 @@ class Screen0LoginBloc extends Bloc<Screen0LoginEvent, Screen0LoginState> {
           rememberMe: true,
           emailToSaveWhenRemembered: credential.email,
         );
+        if (!PrefUtils().isLoggedIn()) {
+          emit(
+            state.copyWith(
+              isLoadingApple: false,
+              loginError: AppLocalization.translate('msg_apple_sign_in_failed'),
+            ),
+          );
+          return;
+        }
         emit(
           state.copyWith(
             isLoadingApple: false,

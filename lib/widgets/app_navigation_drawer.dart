@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/auth/google_sign_in_session.dart';
+import 'package:in_app_review/in_app_review.dart';
 import 'package:toastification/toastification.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -278,15 +279,14 @@ class AppNavigationDrawer extends StatelessWidget {
                       NavigatorService.pushNamed(AppRoutes.helpSupportScreen);
                     },
                   ),
-                  if (kIsWeb || !Platform.isIOS)
-                    _DrawerNavTile(
-                      icon: Icons.star_outline,
-                      label: 'lbl_rate_app'.tr,
-                      onTap: () {
-                        Navigator.pop(context);
-                        _showRateAppDialog(context);
-                      },
-                    ),
+                  _DrawerNavTile(
+                    icon: Icons.star_outline,
+                    label: 'lbl_rate_app'.tr,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _showRateAppDialog(context);
+                    },
+                  ),
                   _DrawerNavTile(
                     icon: Icons.info_outline,
                     label: 'lbl_about_us'.tr,
@@ -482,7 +482,21 @@ Future<void> _showLanguageDialog(BuildContext drawerContext) async {
 }
 
 Future<void> _showRateAppDialog(BuildContext context) async {
-  if (!kIsWeb && Platform.isIOS) return;
+  final isIos = !kIsWeb && Platform.isIOS;
+
+  // iOS: prefer the native in-app review sheet (no third-party store copy).
+  if (isIos) {
+    try {
+      final review = InAppReview.instance;
+      if (await review.isAvailable()) {
+        await review.requestReview();
+        return;
+      }
+    } catch (_) {
+      // Fall through to App Store listing dialog.
+    }
+  }
+
   final shouldOpen = await showDialog<bool>(
     context: context,
     builder: (ctx) {
@@ -499,7 +513,9 @@ Future<void> _showRateAppDialog(BuildContext context) async {
           ),
         ),
         content: Text(
-          'msg_rate_app_dialog_body'.tr,
+          isIos
+              ? 'msg_rate_app_dialog_body_ios'.tr
+              : 'msg_rate_app_dialog_body'.tr,
           style: theme.textTheme.bodyLarge?.copyWith(color: onPrimary),
         ),
         actions: [
@@ -511,7 +527,9 @@ Future<void> _showRateAppDialog(BuildContext context) async {
           TextButton(
             style: TextButton.styleFrom(foregroundColor: onPrimary),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('lbl_open_play_store'.tr),
+            child: Text(
+              isIos ? 'lbl_open_app_store'.tr : 'lbl_open_play_store'.tr,
+            ),
           ),
         ],
       );
@@ -519,10 +537,15 @@ Future<void> _showRateAppDialog(BuildContext context) async {
   );
   if (shouldOpen != true || !context.mounted) return;
 
-  final uri = Uri.parse(
-    AppLinkConfig.storeUrl(isIos: !kIsWeb && Platform.isIOS),
-  );
+  final uri = Uri.parse(AppLinkConfig.storeUrl(isIos: isIos));
   try {
+    if (isIos) {
+      final review = InAppReview.instance;
+      await review.openStoreListing(
+        appStoreId: AppLinkConfig.iosAppStoreId,
+      );
+      return;
+    }
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
       showAppToast(

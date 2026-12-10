@@ -25,7 +25,7 @@ class AddNewState extends Equatable {
     this.imageContextSecondaryPanel = 'default',
     this.canvasUnit = 'px',
     this.pendingDesignHistoryJson,
-    this.canvasLocked = true,
+    this.canvasLocked = false,
     this.isResizingCanvas = false,
   });
 

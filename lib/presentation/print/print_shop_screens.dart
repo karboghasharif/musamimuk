@@ -882,6 +882,14 @@ class _PrintShopHomeScreenState extends State<PrintShopHomeScreen> {
                   onFixDocs: () => _uploadDocsSheet(shop),
                   onEdit: () => _editProfileSheet(shop),
                 ),
+              _ShopLogoEditor(
+                logoUrl: shop.logoUrl,
+                onChange: () => _pickAndUploadLogo(),
+                onRemove: shop.logoUrl == null || shop.logoUrl!.isEmpty
+                    ? null
+                    : () => _removeLogo(),
+              ),
+              SizedBox(height: AppDs.space4.v),
               _ShopFact('lbl_print_shop_name'.tr, shop.name),
               if (shop.ownerName != null)
                 _ShopFact('lbl_print_owner_name'.tr, shop.ownerName!),
@@ -905,7 +913,7 @@ class _PrintShopHomeScreenState extends State<PrintShopHomeScreen> {
               SizedBox(height: 8.v),
               if (shop.portfolio.isEmpty)
                 Text(
-                  'msg_print_notices_empty'.tr,
+                  'msg_print_portfolio_empty'.tr,
                   style: const TextStyle(color: Colors.white54),
                 )
               else
@@ -914,72 +922,17 @@ class _PrintShopHomeScreenState extends State<PrintShopHomeScreen> {
                   runSpacing: 8,
                   children: shop.portfolio
                       .map(
-                        (item) => Stack(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: item.imageUrl == null
-                                  ? Container(
-                                      width: 88,
-                                      height: 88,
-                                      color: Colors.white12,
-                                    )
-                                  : Image(
-                                      image: musamiAuthenticatedNetworkImage(
-                                        item.imageUrl!,
-                                      ),
-                                      width: 88,
-                                      height: 88,
-                                      fit: BoxFit.cover,
-                                    ),
-                            ),
-                            Positioned(
-                              right: 0,
-                              top: 0,
-                              child: IconButton(
-                                iconSize: 18,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(
-                                  minWidth: 28,
-                                  minHeight: 28,
-                                ),
-                                onPressed: () async {
-                                  final result =
-                                      await _repo.deleteShopPortfolio(item.id);
-                                  if (result is PrintFailure<PrintShopSummary>) {
-                                    showAppToast(
-                                      result.message,
-                                      type: ToastificationType.error,
-                                    );
-                                    return;
-                                  }
-                                  _load();
-                                },
-                                icon: const Icon(Icons.close, color: Colors.white),
-                              ),
-                            ),
-                          ],
+                        (item) => _ShopPortfolioTile(
+                          item: item,
+                          onReplace: () => _replacePortfolio(item.id),
+                          onDelete: () => _deletePortfolio(item.id),
                         ),
                       )
                       .toList(),
                 ),
               SizedBox(height: 10.v),
               OutlinedButton.icon(
-                onPressed: () async {
-                  final picked = await ImagePicker().pickImage(
-                    source: ImageSource.gallery,
-                    imageQuality: 85,
-                  );
-                  if (picked == null) return;
-                  final result = await _repo.addShopPortfolio(
-                    imagePath: picked.path,
-                  );
-                  if (result is PrintFailure<PrintShopSummary>) {
-                    showAppToast(result.message, type: ToastificationType.error);
-                    return;
-                  }
-                  _load();
-                },
+                onPressed: () => _addPortfolio(),
                 icon: const Icon(Icons.add_photo_alternate_outlined,
                     color: AppDs.printGold),
                 label: Text(
@@ -1013,6 +966,110 @@ class _PrintShopHomeScreenState extends State<PrintShopHomeScreen> {
     );
   }
 
+  Future<void> _pickAndUploadLogo() async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
+    if (picked == null) return;
+    final result = await _repo.uploadShopLogo(imagePath: picked.path);
+    if (!mounted) return;
+    if (result is PrintFailure<PrintShopSummary>) {
+      showAppToast(result.message, type: ToastificationType.error);
+      return;
+    }
+    showAppToast(
+      'msg_print_logo_saved'.tr,
+      type: ToastificationType.success,
+    );
+    _load();
+  }
+
+  Future<void> _removeLogo() async {
+    final result = await _repo.deleteShopLogo();
+    if (!mounted) return;
+    if (result is PrintFailure<PrintShopSummary>) {
+      showAppToast(result.message, type: ToastificationType.error);
+      return;
+    }
+    _load();
+  }
+
+  Future<void> _addPortfolio() async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
+    if (picked == null) return;
+    final result = await _repo.addShopPortfolio(imagePath: picked.path);
+    if (!mounted) return;
+    if (result is PrintFailure<PrintShopSummary>) {
+      showAppToast(result.message, type: ToastificationType.error);
+      return;
+    }
+    _load();
+  }
+
+  Future<void> _replacePortfolio(int itemId) async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
+    if (picked == null) return;
+    final result = await _repo.replaceShopPortfolio(
+      itemId: itemId,
+      imagePath: picked.path,
+    );
+    if (!mounted) return;
+    if (result is PrintFailure<PrintShopSummary>) {
+      showAppToast(result.message, type: ToastificationType.error);
+      return;
+    }
+    showAppToast(
+      'msg_print_portfolio_updated'.tr,
+      type: ToastificationType.success,
+    );
+    _load();
+  }
+
+  Future<void> _deletePortfolio(int itemId) async {
+    final result = await _repo.deleteShopPortfolio(itemId);
+    if (!mounted) return;
+    if (result is PrintFailure<PrintShopSummary>) {
+      showAppToast(result.message, type: ToastificationType.error);
+      return;
+    }
+    _load();
+  }
+
+  List<PrintHourShift> _shiftsFromShop(PrintShopSummary shop) {
+    final raw = shop.hours['shifts'];
+    if (raw is List && raw.isNotEmpty) {
+      final parsed = raw.whereType<Map>().map((item) {
+        return PrintHourShift.fromJson(item.cast<String, dynamic>());
+      }).toList();
+      if (parsed.isNotEmpty) return parsed;
+    }
+    final open = shop.hours['open']?.toString().trim() ?? '';
+    final close = shop.hours['close']?.toString().trim() ?? '';
+    if (open.isNotEmpty && close.isNotEmpty) {
+      return [PrintHourShift(open: open, close: close)];
+    }
+    return const [PrintHourShift(open: '09:00', close: '22:00')];
+  }
+
+  Set<int> _daysFromShop(PrintShopSummary shop) {
+    final raw = shop.hours['days'];
+    if (raw is List) {
+      final days = raw
+          .map((item) => int.tryParse('$item') ?? -1)
+          .where((day) => day >= 0 && day <= 6)
+          .toSet();
+      if (days.isNotEmpty) return days;
+    }
+    return {0, 1, 2, 3, 4, 5, 6};
+  }
+
   Future<void> _editProfileSheet(PrintShopSummary shop) async {
     final name = TextEditingController(text: shop.name);
     final phone = TextEditingController(text: shop.phone ?? '');
@@ -1022,6 +1079,9 @@ class _PrintShopHomeScreenState extends State<PrintShopHomeScreen> {
     final iban = TextEditingController(text: shop.iban ?? '');
     final lat = TextEditingController(text: shop.lat?.toString() ?? '');
     final lng = TextEditingController(text: shop.lng?.toString() ?? '');
+    var shifts = _shiftsFromShop(shop);
+    var days = _daysFromShop(shop);
+    var services = shop.services.toSet();
     var saving = false;
     await showModalBottomSheet<void>(
       context: context,
@@ -1057,6 +1117,18 @@ class _PrintShopHomeScreenState extends State<PrintShopHomeScreen> {
                     PrintKycTextField(controller: iban, label: 'lbl_print_iban'.tr),
                     PrintKycTextField(controller: about, label: 'lbl_print_about'.tr, maxLines: 3),
                     SizedBox(height: 12.v),
+                    PrintHoursEditor(
+                      shifts: shifts,
+                      days: days,
+                      onShiftsChanged: (value) => setModal(() => shifts = value),
+                      onDaysChanged: (value) => setModal(() => days = value),
+                    ),
+                    SizedBox(height: 8.v),
+                    PrintServicesChips(
+                      selected: services,
+                      onChanged: (value) => setModal(() => services = value),
+                    ),
+                    SizedBox(height: 12.v),
                     PrintLocationPicker(
                       latController: lat,
                       lngController: lng,
@@ -1076,6 +1148,8 @@ class _PrintShopHomeScreenState extends State<PrintShopHomeScreen> {
                           'district': district.text.trim(),
                           'about': about.text.trim(),
                           'iban': iban.text.trim(),
+                          'hours': printHoursPayload(shifts: shifts, days: days),
+                          'services': services.toList(),
                           if (double.tryParse(lat.text.trim()) != null)
                             'lat': double.parse(lat.text.trim()),
                           if (double.tryParse(lng.text.trim()) != null)
@@ -1249,6 +1323,157 @@ class _ShopDesk extends StatelessWidget {
 }
 
 typedef _ShopFact = PrintKycFactRow;
+
+class _ShopLogoEditor extends StatelessWidget {
+  const _ShopLogoEditor({
+    required this.logoUrl,
+    required this.onChange,
+    this.onRemove,
+  });
+
+  final String? logoUrl;
+  final VoidCallback onChange;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = logoUrl?.trim() ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'lbl_print_shop_logo'.tr,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        SizedBox(height: 8.v),
+        Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: url.isEmpty
+                  ? Container(
+                      width: 88.adaptSize,
+                      height: 88.adaptSize,
+                      color: Colors.white12,
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.storefront_outlined,
+                        color: AppDs.printGold,
+                        size: 32.adaptSize,
+                      ),
+                    )
+                  : Image(
+                      image: musamiAuthenticatedNetworkImage(url),
+                      width: 88.adaptSize,
+                      height: 88.adaptSize,
+                      fit: BoxFit.cover,
+                    ),
+            ),
+            SizedBox(width: 12.h),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: onChange,
+                    icon: const Icon(
+                      Icons.photo_camera_outlined,
+                      color: AppDs.printGold,
+                    ),
+                    label: Text(
+                      url.isEmpty
+                          ? 'lbl_print_add_logo'.tr
+                          : 'lbl_print_change_logo'.tr,
+                      style: const TextStyle(color: AppDs.printGold),
+                    ),
+                  ),
+                  if (onRemove != null) ...[
+                    SizedBox(height: 8.v),
+                    TextButton(
+                      onPressed: onRemove,
+                      child: Text('lbl_print_remove_logo'.tr),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ShopPortfolioTile extends StatelessWidget {
+  const _ShopPortfolioTile({
+    required this.item,
+    required this.onReplace,
+    required this.onDelete,
+  });
+
+  final PrintPortfolioItem item;
+  final VoidCallback onReplace;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onReplace,
+            borderRadius: BorderRadius.circular(8),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: item.imageUrl == null
+                  ? Container(
+                      width: 88,
+                      height: 88,
+                      color: Colors.white12,
+                      alignment: Alignment.center,
+                      child: const Icon(Icons.image_outlined, color: Colors.white54),
+                    )
+                  : Image(
+                      image: musamiAuthenticatedNetworkImage(item.imageUrl!),
+                      width: 88,
+                      height: 88,
+                      fit: BoxFit.cover,
+                    ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          bottom: 0,
+          child: IconButton(
+            tooltip: 'lbl_print_change_portfolio'.tr,
+            iconSize: 16,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            onPressed: onReplace,
+            icon: const Icon(Icons.edit, color: Colors.white),
+          ),
+        ),
+        Positioned(
+          right: 0,
+          top: 0,
+          child: IconButton(
+            tooltip: 'lbl_delete'.tr,
+            iconSize: 18,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            onPressed: onDelete,
+            icon: const Icon(Icons.close, color: Colors.white),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 class PrintShopDashboardScreen extends StatelessWidget {
   const PrintShopDashboardScreen({super.key});

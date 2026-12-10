@@ -130,6 +130,19 @@ final List<({String label, TextStyle Function() build})> kMusamiGoogleArabicFont
       (label: 'Lalezar', build: () => GoogleFonts.lalezar()),
     ];
 
+/// Curated Latin Google fonts so English picks work even when API fonts fail.
+final List<({String label, TextStyle Function() build})> kMusamiGoogleEnglishFonts =
+    [
+      (label: 'Roboto', build: () => GoogleFonts.roboto()),
+      (label: 'Open Sans', build: () => GoogleFonts.openSans()),
+      (label: 'Lato', build: () => GoogleFonts.lato()),
+      (label: 'Montserrat', build: () => GoogleFonts.montserrat()),
+      (label: 'Poppins', build: () => GoogleFonts.poppins()),
+      (label: 'Nunito', build: () => GoogleFonts.nunito()),
+      (label: 'Oswald', build: () => GoogleFonts.oswald()),
+      (label: 'Raleway', build: () => GoogleFonts.raleway()),
+    ];
+
 /// User-imported device fonts (TTF/OTF) with an Import action.
 ///
 /// Used by the in-editor fonts sheet and the canvas text-layer fonts sheet.
@@ -465,11 +478,13 @@ class MusamiArabicFontPickerStrip extends StatefulWidget {
 class _MusamiArabicFontPickerStripState
     extends State<MusamiArabicFontPickerStrip> {
   static const String _sampleArabic = 'نص';
+  static const String _sampleEnglish = 'Aa';
 
   final CustomFontLibrary _library = CustomFontLibrary.instance;
   final UserFontLibrary _userFonts = UserFontLibrary.instance;
   String? _loadingFontKey;
   String? _loadingUserFontKey;
+  String _query = '';
 
   @override
   void initState() {
@@ -490,6 +505,30 @@ class _MusamiArabicFontPickerStripState
 
   void _onLibraryChanged() {
     if (mounted) setState(() {});
+  }
+
+  bool _matchesQuery(String label) {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return label.toLowerCase().contains(q);
+  }
+
+  List<({String familyId, String label})> get _filteredArabicPackageFonts {
+    return kMusamiArabicFontPackageFonts
+        .where((e) => _matchesQuery(e.label))
+        .toList(growable: false);
+  }
+
+  List<({String label, TextStyle Function() build})> get _filteredGoogleArabic {
+    return kMusamiGoogleArabicFonts
+        .where((e) => _matchesQuery(e.label))
+        .toList(growable: false);
+  }
+
+  List<({String label, TextStyle Function() build})> get _filteredGoogleEnglish {
+    return kMusamiGoogleEnglishFonts
+        .where((e) => _matchesQuery(e.label))
+        .toList(growable: false);
   }
 
   Future<void> _applyCustomFont(CustomFontItem font) async {
@@ -546,10 +585,48 @@ class _MusamiArabicFontPickerStripState
     }
   }
 
+  Widget _fontRow({
+    required ThemeData theme,
+    required String title,
+    required int itemCount,
+    required NullableIndexedWidgetBuilder itemBuilder,
+  }) {
+    if (itemCount <= 0) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(height: 10.v),
+        Text(
+          title,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        SizedBox(height: 6.v),
+        SizedBox(
+          height: 56.v,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: itemCount,
+            separatorBuilder: (_, _) => SizedBox(width: 8.h),
+            itemBuilder: itemBuilder,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme;
     final cs = theme.colorScheme;
+    final arabicPkg = _filteredArabicPackageFonts;
+    final googleArabic = _filteredGoogleArabic;
+    final googleEnglish = _filteredGoogleEnglish;
+    final hasCustomFonts = _library.fonts
+        .where((f) => f.isFlutterLoadable)
+        .isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -563,13 +640,110 @@ class _MusamiArabicFontPickerStripState
           ),
         ),
         SizedBox(height: 8.v),
+        TextField(
+          onChanged: (v) => setState(() => _query = v),
+          style: theme.textTheme.bodyMedium,
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: 'lbl_search_fonts'.tr,
+            prefixIcon: const Icon(Icons.search, size: 20),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppDs.radiusMd.adaptSize),
+            ),
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: 12.h,
+              vertical: 10.v,
+            ),
+          ),
+        ),
+        SizedBox(height: 10.v),
         MusamiUserFontSections(
           theme: theme,
           library: _userFonts,
+          query: _query,
           loadingFontKey: _loadingUserFontKey,
           onSelect: _applyUserFont,
           onImport: _importUserFont,
         ),
+        // Bundled Arabic (includes Cairo) always — not gated on RTL (D-094).
+        if (widget.showBundledFallbacks)
+          _fontRow(
+            theme: theme,
+            title: 'lbl_text_editor_fonts_arabic'.tr,
+            itemCount: arabicPkg.length,
+            itemBuilder: (context, i) {
+              final e = arabicPkg[i];
+              final preview = ArabicTextStyle(
+                arabicFont: e.familyId,
+                fontSize: 16.fSize,
+              );
+              return _MusamiFontChip(
+                theme: theme,
+                previewText: _sampleArabic,
+                previewStyle: preview,
+                previewDirection: TextDirection.rtl,
+                label: e.label,
+                onTap: () {
+                  applyMusamiTextEditorFont(
+                    widget.editor,
+                    ArabicTextStyle(arabicFont: e.familyId),
+                    fontPackage: ArabicThemeData.package,
+                  );
+                  widget.editor.focusNode.requestFocus();
+                },
+              );
+            },
+          ),
+        if (widget.showBundledFallbacks)
+          _fontRow(
+            theme: theme,
+            title: 'lbl_text_editor_fonts_english'.tr,
+            itemCount: googleEnglish.length,
+            itemBuilder: (context, i) {
+              final e = googleEnglish[i];
+              final preview = e.build().copyWith(fontSize: 16.fSize);
+              return _MusamiFontChip(
+                theme: theme,
+                previewText: _sampleEnglish,
+                previewStyle: preview,
+                previewDirection: TextDirection.ltr,
+                label: e.label,
+                onTap: () {
+                  applyMusamiTextEditorFont(
+                    widget.editor,
+                    e.build(),
+                    fontPackage: null,
+                  );
+                  widget.editor.focusNode.requestFocus();
+                },
+              );
+            },
+          ),
+        if (widget.showBundledFallbacks)
+          _fontRow(
+            theme: theme,
+            title: 'lbl_text_editor_fonts_google_pkg'.tr,
+            itemCount: googleArabic.length,
+            itemBuilder: (context, i) {
+              final e = googleArabic[i];
+              final preview = e.build().copyWith(fontSize: 16.fSize);
+              return _MusamiFontChip(
+                theme: theme,
+                previewText: _sampleArabic,
+                previewStyle: preview,
+                previewDirection: TextDirection.rtl,
+                label: e.label,
+                onTap: () {
+                  applyMusamiTextEditorFont(
+                    widget.editor,
+                    e.build(),
+                    fontPackage: null,
+                  );
+                  widget.editor.focusNode.requestFocus();
+                },
+              );
+            },
+          ),
         SizedBox(height: 10.v),
         Text(
           'lbl_text_editor_fonts_custom'.tr,
@@ -578,88 +752,22 @@ class _MusamiArabicFontPickerStripState
           ),
         ),
         SizedBox(height: 8.v),
-        MusamiCustomFontSections(
-          theme: theme,
-          library: _library,
-          preferArabicFirst: widget.preferArabic,
-          loadingFontKey: _loadingFontKey,
-          onSelect: _applyCustomFont,
-        ),
-        if (widget.showBundledFallbacks && widget.preferArabic) ...[
-          SizedBox(height: 10.v),
+        if (!hasCustomFonts && !_library.isLoading)
           Text(
-            'lbl_text_editor_fonts_arabic_pkg'.tr,
-            style: theme.textTheme.labelSmall?.copyWith(
+            _library.error ?? 'msg_custom_fonts_empty'.tr,
+            style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
+          )
+        else
+          MusamiCustomFontSections(
+            theme: theme,
+            library: _library,
+            query: _query,
+            preferArabicFirst: widget.preferArabic,
+            loadingFontKey: _loadingFontKey,
+            onSelect: _applyCustomFont,
           ),
-          SizedBox(height: 6.v),
-          SizedBox(
-            height: 56.v,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: kMusamiArabicFontPackageFonts.length,
-              separatorBuilder: (_, _) => SizedBox(width: 8.h),
-              itemBuilder: (context, i) {
-                final e = kMusamiArabicFontPackageFonts[i];
-                final preview = ArabicTextStyle(
-                  arabicFont: e.familyId,
-                  fontSize: 16.fSize,
-                );
-                return _MusamiFontChip(
-                  theme: theme,
-                  previewText: _sampleArabic,
-                  previewStyle: preview,
-                  previewDirection: TextDirection.rtl,
-                  label: e.label,
-                  onTap: () {
-                    applyMusamiTextEditorFont(
-                      widget.editor,
-                      ArabicTextStyle(arabicFont: e.familyId),
-                      fontPackage: ArabicThemeData.package,
-                    );
-                    widget.editor.focusNode.requestFocus();
-                  },
-                );
-              },
-            ),
-          ),
-          SizedBox(height: 10.v),
-          Text(
-            'lbl_text_editor_fonts_google_pkg'.tr,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          SizedBox(height: 6.v),
-          SizedBox(
-            height: 56.v,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: kMusamiGoogleArabicFonts.length,
-              separatorBuilder: (_, _) => SizedBox(width: 8.h),
-              itemBuilder: (context, i) {
-                final e = kMusamiGoogleArabicFonts[i];
-                final preview = e.build().copyWith(fontSize: 16.fSize);
-                return _MusamiFontChip(
-                  theme: theme,
-                  previewText: _sampleArabic,
-                  previewStyle: preview,
-                  previewDirection: TextDirection.rtl,
-                  label: e.label,
-                  onTap: () {
-                    applyMusamiTextEditorFont(
-                      widget.editor,
-                      e.build(),
-                      fontPackage: null,
-                    );
-                    widget.editor.focusNode.requestFocus();
-                  },
-                );
-              },
-            ),
-          ),
-        ],
       ],
     );
   }

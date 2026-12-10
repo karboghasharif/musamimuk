@@ -662,9 +662,14 @@ Future<void> showMusamiTextLayerStyleSheet({
                                   onChanged: (v) {
                                     final l = layerOrNull();
                                     if (l == null) return;
+                                    final base = l.textStyle ??
+                                        TextStyle(color: l.color);
                                     if (v <= 0) {
                                       apply(
                                         l.copyWith(
+                                          textStyle: base.copyWith(
+                                            shadows: const <Shadow>[],
+                                          ),
                                           meta: _mergeMeta(
                                             l,
                                             removeKeys: const [
@@ -677,6 +682,12 @@ Future<void> showMusamiTextLayerStyleSheet({
                                     } else {
                                       apply(
                                         l.copyWith(
+                                          textStyle: base.copyWith(
+                                            shadows: musamiOutlineShadows(
+                                              outlineColor,
+                                              v,
+                                            ),
+                                          ),
                                           meta: _mergeMeta(
                                             l,
                                             set: {
@@ -715,13 +726,22 @@ Future<void> showMusamiTextLayerStyleSheet({
                                               ? raw.toDouble()
                                               : null) ??
                                           1.5;
+                                      final nextW = w <= 0 ? 1.5 : w;
+                                      final base = l.textStyle ??
+                                          TextStyle(color: l.color);
                                       apply(
                                         l.copyWith(
+                                          textStyle: base.copyWith(
+                                            shadows: musamiOutlineShadows(
+                                              c,
+                                              nextW,
+                                            ),
+                                          ),
                                           meta: _mergeMeta(
                                             l,
                                             set: {
                                               kMusamiTextOutlineWidthMetaKey:
-                                                  w <= 0 ? 1.5 : w,
+                                                  nextW,
                                               kMusamiTextOutlineColorMetaKey:
                                                   musamiColorToArgb32(c),
                                             },

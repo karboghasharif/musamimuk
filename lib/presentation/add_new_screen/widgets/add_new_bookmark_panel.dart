@@ -8,6 +8,8 @@ import '../models/gridgallery_pic_item_model.dart';
 import 'api_asset_bottom_sheet.dart';
 import 'design_pack/design_pack_browser_sheet.dart';
 import 'gridgallery_pic_item_widget.dart';
+import '../../../data/models/online_asset_models.dart';
+import 'online_assets/online_asset_browser_sheet.dart';
 import 'online_assets/online_assets_category_sheet.dart';
 
 /// Add-new yellow panel: main tools grid, then asset types from API.
@@ -61,6 +63,18 @@ class _AddNewBookmarkPanelState extends State<AddNewBookmarkPanel> {
   Future<void> _openAssetType(String type) async {
     final normalized = AssetRepository.unifiedAssetType(type);
     if (normalized == null) return;
+    // API "lottie" tiles are static image catalogs (broken placeholders). Route
+    // to the Online Assets Lottie library so insertions actually animate (D-048).
+    final raw = type.trim().toLowerCase();
+    if (normalized == 'lottie' || raw == 'lottie' || raw == 'lotties') {
+      await showOnlineAssetBrowserSheet<void>(
+        context: context,
+        editorKey: widget.editorKey,
+        provider: OnlineAssetProvider.lottieLibrary,
+        onAssetAdded: widget.onAssetAdded,
+      );
+      return;
+    }
     await showApiAssetBottomSheet<void>(
       context: context,
       editorKey: widget.editorKey,
@@ -105,13 +119,15 @@ class _AddNewBookmarkPanelState extends State<AddNewBookmarkPanel> {
 
   static String _labelForAssetType(String type) {
     return switch (type.toLowerCase()) {
-      'shape' => 'Shapes',
-      'png' => 'PNG Images',
-      'logo' => 'Logos',
-      'online_pic' => 'Online Pic',
+      'shape' || 'shapes' => 'lbl_shapes'.tr,
+      'png' || 'png_images' => 'lbl_png_images'.tr,
+      'logo' || 'logos' => 'lbl_logos'.tr,
+      'online_pic' || 'online_pics' => 'lbl_online_pic'.tr,
+      'ai_images' || 'ai_image' || 'ai-images' => 'lbl_ai_images'.tr,
+      'lottie' || 'lotties' => 'lbl_lottie'.tr,
       _ => type.isEmpty
-          ? 'Assets'
-          : '${type[0].toUpperCase()}${type.substring(1)}',
+          ? 'lbl_assets'.tr
+          : '${type[0].toUpperCase()}${type.substring(1)}'.replaceAll('_', ' '),
     };
   }
 

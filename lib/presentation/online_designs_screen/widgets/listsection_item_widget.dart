@@ -34,9 +34,6 @@ class ListsectionItemWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = listsectionItemModelObj.name?.trim() ?? '';
-    final category = listsectionItemModelObj.categoryName?.trim() ?? '';
-
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -44,112 +41,90 @@ class ListsectionItemWidget extends StatelessWidget {
         borderRadius: BorderRadius.circular(12.h),
         child: SizedBox(
           width: 132.h,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Stack(
+            clipBehavior: Clip.none,
             children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  CustomImageView(
-                    imagePath: listsectionItemModelObj.rectangle,
-                    height: 120.v,
-                    width: 132.h,
-                    radius: BorderRadius.circular(12.h),
-                    fit: BoxFit.cover,
-                  ),
-                  if (isPremiumDesignTier(listsectionItemModelObj.tier))
-                    Positioned(
-                      top: 120.v * 0.03,
-                      left: 2.adaptSize,
-                      right: 28.adaptSize,
-                      height: 120.v * 0.34,
-                      child: IgnorePointer(
-                        child: Image.asset(
-                          ImageConstant.imgPremiumBadgeRemovebg,
-                          fit: BoxFit.contain,
-                          alignment: Alignment.topCenter,
-                        ),
-                      ),
-                    ),
-                  if (listsectionItemModelObj.isFeatured)
-                    Positioned(
-                      top: 6.adaptSize,
-                      left: 6.adaptSize,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.amber.shade800,
-                          borderRadius: BorderRadius.circular(6.adaptSize),
-                        ),
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 6.adaptSize,
-                            vertical: 3.adaptSize,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.star_rounded,
-                                size: 12.adaptSize,
-                                color: Colors.white,
-                              ),
-                              SizedBox(width: 2.adaptSize),
-                              Text(
-                                'lbl_featured'.tr,
-                                style: TextStyle(
-                                  fontSize: 9.adaptSize,
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  Positioned(
-                    top: 6.adaptSize,
-                    right: 6.adaptSize,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Colors.black54,
-                        borderRadius: BorderRadius.circular(8.adaptSize),
-                      ),
-                      child: Padding(
-                        padding: EdgeInsets.all(5.adaptSize),
-                        child: Icon(
-                          Icons.zoom_in_rounded,
-                          size: 14.adaptSize,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(12.h),
+                ),
+                child: CustomImageView(
+                  imagePath: listsectionItemModelObj.rectangle,
+                  height: 120.v,
+                  width: 132.h,
+                  radius: BorderRadius.circular(12.h),
+                  fit: BoxFit.contain,
+                ),
               ),
-              if (name.isNotEmpty) ...[
-                SizedBox(height: 6.v),
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
+              if (isPremiumDesignTier(listsectionItemModelObj.tier))
+                Positioned(
+                  top: 120.v * 0.03,
+                  left: 2.adaptSize,
+                  right: 28.adaptSize,
+                  height: 120.v * 0.34,
+                  child: IgnorePointer(
+                    child: Image.asset(
+                      ImageConstant.imgPremiumBadgeRemovebg,
+                      fit: BoxFit.contain,
+                      alignment: Alignment.topCenter,
+                    ),
                   ),
                 ),
-              ],
-              if (category.isNotEmpty) ...[
-                SizedBox(height: 2.v),
-                Text(
-                  category,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: Colors.white60,
+              if (listsectionItemModelObj.isFeatured)
+                Positioned(
+                  top: 6.adaptSize,
+                  left: 6.adaptSize,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.amber.shade800,
+                      borderRadius: BorderRadius.circular(6.adaptSize),
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 6.adaptSize,
+                        vertical: 3.adaptSize,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.star_rounded,
+                            size: 12.adaptSize,
+                            color: Colors.white,
+                          ),
+                          SizedBox(width: 2.adaptSize),
+                          Text(
+                            'lbl_featured'.tr,
+                            style: TextStyle(
+                              fontSize: 9.adaptSize,
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              ],
+              Positioned(
+                top: 6.adaptSize,
+                right: 6.adaptSize,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(8.adaptSize),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(5.adaptSize),
+                    child: Icon(
+                      Icons.zoom_in_rounded,
+                      size: 14.adaptSize,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),

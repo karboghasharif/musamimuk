@@ -169,7 +169,7 @@ class TextContextToolbar extends StatelessWidget {
                 children: [
                   _PrimaryBarTool(
                     icon: Icons.text_fields_rounded,
-                    label: 'Size',
+                    label: 'lbl_size'.tr,
                     onTap: onSize,
                   ),
                   _PrimaryBarTool(
@@ -179,7 +179,7 @@ class TextContextToolbar extends StatelessWidget {
                   ),
                   _PrimaryBarTool(
                     icon: Icons.opacity_rounded,
-                    label: 'Opacity',
+                    label: 'lbl_editor_opacity'.tr,
                     onTap: onOpacity,
                   ),
                 ],
@@ -237,7 +237,7 @@ class TextContextToolbar extends StatelessWidget {
                           ),
                           SizedBox(height: AppDs.space1.v),
                           Text(
-                            'Deselect',
+                            'lbl_editor_deselect'.tr,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelSmall?.copyWith(
@@ -280,32 +280,32 @@ class TextContextToolbar extends StatelessWidget {
                               _SecondaryBarTool(
                                 theme: theme,
                                 icon: Icons.edit_outlined,
-                                label: 'Edit',
+                                label: 'lbl_editor_edit'.tr,
                                 onTap: onEdit,
                               ),
                               _SecondaryBarTool(
                                 theme: theme,
                                 icon: Icons.title_rounded,
-                                label: 'Fonts',
+                                label: 'lbl_editor_fonts'.tr,
                                 onTap: onFonts,
                               ),
                               _SecondaryBarTool(
                                 theme: theme,
                                 icon: Icons.format_color_text_rounded,
-                                label: 'Colour',
+                                label: 'lbl_editor_colour'.tr,
                                 onTap: onColor,
                               ),
                               if (onPickTextBackgroundColor != null)
                                 _SecondaryBarTool(
                                   theme: theme,
                                   icon: Icons.format_color_fill_rounded,
-                                  label: 'Background',
+                                  label: 'lbl_editor_background'.tr,
                                   onTap: onPickTextBackgroundColor!,
                                 ),
                               _SecondaryBarTool(
                                 theme: theme,
                                 icon: Icons.text_fields_rounded,
-                                label: 'Size',
+                                label: 'lbl_size'.tr,
                                 onTap: onSize,
                               ),
                               if (onCurveText != null)
@@ -365,7 +365,7 @@ class _TextStyleInlinePanel extends StatelessWidget {
   static const List<double> _outlineWidths = <double>[0, 1, 2, 3, 4, 6, 8];
 
   String _wLabel(double w) {
-    if (w <= 0) return 'Off';
+    if (w <= 0) return 'lbl_editor_off'.tr;
     if ((w - w.roundToDouble()).abs() < 0.01) return '${w.toInt()}px';
     return '${w.toStringAsFixed(1)}px';
   }
@@ -379,7 +379,7 @@ class _TextStyleInlinePanel extends StatelessWidget {
           child: _InlineToolButton(
             theme: theme,
             icon: Icons.arrow_back_rounded,
-            label: 'Back',
+            label: 'lbl_editor_back'.tr,
             onTap: onBack,
           ),
         ),
@@ -394,7 +394,7 @@ class _TextStyleInlinePanel extends StatelessWidget {
                   child: _InlineToolButton(
                     theme: theme,
                     icon: Icons.text_fields_rounded,
-                    label: 'Regular',
+                    label: 'lbl_editor_regular'.tr,
                     onTap: onSetRegular ?? () {},
                     active: !isBold && !isItalic,
                   ),
@@ -405,7 +405,7 @@ class _TextStyleInlinePanel extends StatelessWidget {
                   child: _InlineToolButton(
                     theme: theme,
                     icon: Icons.format_bold_rounded,
-                    label: 'Bold',
+                    label: 'lbl_editor_bold'.tr,
                     onTap: onToggleBold ?? () {},
                     active: isBold,
                   ),
@@ -416,7 +416,7 @@ class _TextStyleInlinePanel extends StatelessWidget {
                   child: _InlineToolButton(
                     theme: theme,
                     icon: Icons.format_italic_rounded,
-                    label: 'Italic',
+                    label: 'lbl_editor_italic'.tr,
                     onTap: onToggleItalic ?? () {},
                     active: isItalic,
                   ),
@@ -427,7 +427,7 @@ class _TextStyleInlinePanel extends StatelessWidget {
                   child: _InlineToolButton(
                     theme: theme,
                     icon: Icons.format_underline_rounded,
-                    label: 'Underline',
+                    label: 'lbl_editor_underline'.tr,
                     onTap: onToggleUnderline ?? () {},
                     active: isUnderline,
                   ),
@@ -438,7 +438,7 @@ class _TextStyleInlinePanel extends StatelessWidget {
                   child: _InlineToolButton(
                     theme: theme,
                     icon: Icons.format_color_text_rounded,
-                    label: 'Text',
+                    label: 'lbl_editor_text'.tr,
                     onTap: onPickTextColor ?? () {},
                   ),
                 ),
@@ -448,7 +448,7 @@ class _TextStyleInlinePanel extends StatelessWidget {
                   child: _InlineToolButton(
                     theme: theme,
                     icon: Icons.format_color_fill_rounded,
-                    label: 'BG',
+                    label: 'lbl_editor_bg'.tr,
                     onTap: onPickTextBackgroundColor ?? () {},
                   ),
                 ),
@@ -459,7 +459,7 @@ class _TextStyleInlinePanel extends StatelessWidget {
                     child: _InlineToolButton(
                       theme: theme,
                       icon: Icons.border_outer_rounded,
-                      label: 'Out ${_wLabel(w)}',
+                      label: '${'lbl_editor_outline'.tr} ${_wLabel(w)}',
                       onTap: () => onSetOutlineWidth?.call(w),
                       active: (outlineWidth - w).abs() < 0.01,
                     ),
@@ -472,7 +472,7 @@ class _TextStyleInlinePanel extends StatelessWidget {
                   child: _InlineToolButton(
                     theme: theme,
                     icon: Icons.palette_outlined,
-                    label: 'Out color',
+                    label: 'lbl_editor_outline_color'.tr,
                     onTap: onPickOutlineColor ?? () {},
                   ),
                 ),
@@ -777,7 +777,7 @@ class ImageContextToolbar extends StatelessWidget {
                   children: [
                     _PrimaryBarTool(
                       icon: Icons.open_in_full_rounded,
-                      label: 'Resize',
+                      label: 'lbl_editor_resize'.tr,
                       onTap: onResize,
                     ),
                     // Fit mode (Crop vs Stretch) — independent of aspect lock.
@@ -807,22 +807,22 @@ class ImageContextToolbar extends StatelessWidget {
                     if (onCrop != null)
                       _PrimaryBarTool(
                         icon: Icons.crop_rounded,
-                        label: 'Crop',
+                        label: 'lbl_editor_crop'.tr,
                         onTap: onCrop!,
                       ),
                     _PrimaryBarTool(
                       icon: Icons.border_outer_rounded,
-                      label: 'Border',
+                      label: 'lbl_editor_border'.tr,
                       onTap: onBorder,
                     ),
                     _PrimaryBarTool(
                       icon: Icons.layers_outlined,
-                      label: 'Shadow',
+                      label: 'lbl_editor_shadow'.tr,
                       onTap: onShadow,
                     ),
                     _PrimaryBarTool(
                       icon: Icons.opacity_rounded,
-                      label: 'Opacity',
+                      label: 'lbl_editor_opacity'.tr,
                       onTap: onOpacity,
                     ),
                     if (onClippingMask != null)
@@ -909,7 +909,7 @@ class ImageContextToolbar extends StatelessWidget {
                             ),
                             SizedBox(height: AppDs.space1.v),
                             Text(
-                              'Deselect',
+                              'lbl_editor_deselect'.tr,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.labelSmall?.copyWith(
@@ -958,7 +958,7 @@ class ImageContextToolbar extends StatelessWidget {
                                   _SecondaryBarTool(
                                     theme: theme,
                                     icon: Icons.add_photo_alternate_outlined,
-                                    label: 'Replace',
+                                    label: 'lbl_replace'.tr,
                                     onTap: onReplace,
                                   ),
                                   _SecondaryBarTool(
@@ -970,13 +970,13 @@ class ImageContextToolbar extends StatelessWidget {
                                   _SecondaryBarTool(
                                     theme: theme,
                                     icon: Icons.palette_outlined,
-                                    label: 'Color',
+                                    label: 'lbl_editor_color'.tr,
                                     onTap: onColor,
                                   ),
                                   _SecondaryBarTool(
                                     theme: theme,
                                     icon: Icons.tune_rounded,
-                                    label: 'Adjust',
+                                    label: 'lbl_editor_adjust'.tr,
                                     selected: isAdjust,
                                     onTap: onAdjust,
                                   ),

@@ -376,6 +376,15 @@ class ContestImageBanner extends StatelessWidget {
                     ),
                     SizedBox(width: 8.h),
                     _ImageActionChip(
+                      icon: Icons.share_outlined,
+                      label: 'lbl_share_link'.tr,
+                      onTap: () => _shareContestTarget(
+                        shareUrl: shareUrl,
+                        imageUrl: imageUrl!,
+                      ),
+                    ),
+                    SizedBox(width: 8.h),
+                    _ImageActionChip(
                       icon: Icons.zoom_in_rounded,
                       label: 'lbl_zoom'.tr,
                       onTap: () => openContestImageFullscreen(

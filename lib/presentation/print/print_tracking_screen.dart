@@ -38,6 +38,7 @@ class _PrintTrackingScreenState extends State<PrintTrackingScreen> {
   final _dropLng = TextEditingController();
   final _otp = TextEditingController();
   PrintOrder? _order;
+  String? _loadError;
   PrintDeliveryQuote? _preview;
   String? _otpOnce;
   bool _busy = false;
@@ -96,9 +97,20 @@ class _PrintTrackingScreenState extends State<PrintTrackingScreen> {
   }
 
   Future<void> _load() async {
+    if (widget.orderId <= 0) {
+      setState(() {
+        _loadError = 'msg_print_order_unavailable'.tr;
+      });
+      return;
+    }
     final result = await _repo.order(widget.orderId);
     if (!mounted) return;
+    if (result is PrintFailure<PrintOrder>) {
+      setState(() => _loadError = result.message);
+      return;
+    }
     if (result is PrintSuccess<PrintOrder>) {
+      setState(() => _loadError = null);
       final otp = result.data.delivery?.otp?.trim();
       if (otp != null && otp.isNotEmpty && _otp.text.trim().isEmpty) {
         _otp.text = otp;
@@ -518,7 +530,31 @@ class _PrintTrackingScreenState extends State<PrintTrackingScreen> {
     return PrintScaffold(
       title: 'lbl_print_tracking'.tr,
       body: order == null
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(
+              child: _loadError == null
+                  ? const CircularProgressIndicator()
+                  : Padding(
+                      padding: EdgeInsets.all(AppDs.space4.h),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _loadError!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white70),
+                          ),
+                          SizedBox(height: AppDs.space3.v),
+                          TextButton(
+                            onPressed: () {
+                              setState(() => _loadError = null);
+                              _load();
+                            },
+                            child: Text('lbl_retry'.tr),
+                          ),
+                        ],
+                      ),
+                    ),
+            )
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(

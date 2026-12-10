@@ -38,6 +38,8 @@ import UserNotifications
     channel.setMethodCallHandler { [weak self] call, result in
       if call.method == "isConfigured" {
         result(self?.mapsConfigured ?? false)
+      } else if call.method == "getApiKey" {
+        result(Self.mapsApiKey())
       } else if call.method == "reverseGeocode" {
         Self.reverseGeocode(call: call, result: result)
       } else {
@@ -74,12 +76,19 @@ import UserNotifications
     }
   }
 
-  /// Returns false when Info.plist still has an empty or unsubstituted key.
-  private static func configureGoogleMaps() -> Bool {
+  private static func mapsApiKey() -> String? {
     guard let mapsKey = Bundle.main.object(forInfoDictionaryKey: "GMSApiKey") as? String,
           !mapsKey.isEmpty,
           !mapsKey.contains("$("),
           !mapsKey.hasPrefix("REPLACE") else {
+      return nil
+    }
+    return mapsKey
+  }
+
+  /// Returns false when Info.plist still has an empty or unsubstituted key.
+  private static func configureGoogleMaps() -> Bool {
+    guard let mapsKey = mapsApiKey() else {
       return false
     }
     GMSServices.provideAPIKey(mapsKey)

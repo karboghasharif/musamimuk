@@ -78,6 +78,7 @@ class PrintShopSummary {
     this.address,
     this.district,
     this.about,
+    this.logoUrl,
     this.crNumber,
     this.vatNumber,
     this.iban,
@@ -113,6 +114,7 @@ class PrintShopSummary {
   final String? address;
   final String? district;
   final String? about;
+  final String? logoUrl;
   final String? crNumber;
   final String? vatNumber;
   final String? iban;
@@ -158,6 +160,9 @@ class PrintShopSummary {
       address: json['address']?.toString(),
       district: json['district']?.toString(),
       about: json['about']?.toString(),
+      logoUrl: json['logo_url']?.toString() ??
+          json['image_url']?.toString() ??
+          json['avatar_url']?.toString(),
       crNumber: json['cr_number']?.toString(),
       vatNumber: json['vat_number']?.toString(),
       iban: json['iban']?.toString(),

@@ -41,7 +41,22 @@ class AddNewBloc extends Bloc<AddNewEvent, AddNewState> {
   /// Drops stale [SetBgColorEvent] completions when the slider moves quickly.
   int _bgColorApplyGeneration = 0;
 
+  /// One undo entry per BG Color panel session (live wheel updates must not
+  /// flood the history stack).
+  bool _bgColorHistoryPushed = false;
+
   static bool _bgUsesCheckerboardPreview(Color color) => color.a < 1.0;
+
+  /// Wheel/RGB edits that leave alpha at 0 stay invisible on the page.
+  static Color _ensureVisibleBgColor(Color previous, Color next) {
+    final wasInvisible = previous.a <= 0.001;
+    final stillInvisible = next.a <= 0.001;
+    final hasRgb = next.r > 0 || next.g > 0 || next.b > 0;
+    if (wasInvisible && stillInvisible && hasRgb) {
+      return next.withValues(alpha: 1.0);
+    }
+    return next;
+  }
 
   _onSetBgColorToolMode(
     SetBgColorToolModeEvent event,
@@ -185,6 +200,14 @@ class AddNewBloc extends Bloc<AddNewEvent, AddNewState> {
   }
 
   _onShowContainer(ShowContainerEvent event, Emitter<AddNewState> emit) {
+    // Leaving the BG Color panel ends the undo session so the next open can
+    // snapshot again.
+    if (state.showbottomContainer == '4' && event.ishow != '4') {
+      _bgColorHistoryPushed = false;
+    }
+    if (event.ishow == '4' && state.showbottomContainer != '4') {
+      _bgColorHistoryPushed = false;
+    }
     emit(state.copyWith(showbottomContainer: event.ishow));
   }
 
@@ -365,32 +388,27 @@ class AddNewBloc extends Bloc<AddNewEvent, AddNewState> {
     await _applyBackgroundToEditor(transparentImage);
   }
 
-  Future<void> _applyBackgroundToEditor(Uint8List imageBytes) async {
+  /// Applies [imageBytes] as the editor paper.
+  ///
+  /// When [pushHistory] is true, uses Pro Image Editor's
+  /// [ProImageEditorState.updateBackgroundImage] so Undo restores the prior
+  /// background (D-028). Live wheel previews pass false after the first push.
+  Future<void> _applyBackgroundToEditor(
+    Uint8List imageBytes, {
+    bool pushHistory = true,
+  }) async {
     final editor = state.editorKey?.currentState;
-    if (editor == null) return;
-    editor.stateManager.updateBackgroundImages(
-      oldImage:
-          editor.stateManager.activeBackgroundImage ??
-          EditorImage(byteArray: imageBytes),
-      newImage: EditorImage(byteArray: imageBytes),
-    );
-    final pos = editor.stateManager.historyPointer;
-    final oldHistory = editor.stateManager.stateHistory[pos];
-    editor.stateManager.stateHistory[pos] = EditorStateHistory(
-      layers: oldHistory.layers,
-      transformConfigs: oldHistory.transformConfigs,
-      blur: oldHistory.blur,
-      filters: [...oldHistory.filters],
-    );
-    if (pos > 0) {
-      editor.stateManager.screenshots[pos - 1].broken = true;
+    if (editor == null || !editor.mounted) return;
+    // updateHistory waits two frames and then paints the first colour of a
+    // drag, so the page stays on the old colour until another control runs.
+    // Snapshot once, then paint this colour immediately.
+    if (pushHistory) {
+      editor.addHistory();
     }
-    // Background bytes alone do not resize the paper — re-decode so layout
-    // and hit-testing use the new dimensions.
-    await editor.decodeImage();
-    if (editor.mounted) {
-      editor.setState(() {});
-    }
+    await editor.updateBackgroundImage(
+      EditorImage(byteArray: imageBytes),
+      updateHistory: false,
+    );
   }
 
   Future<Uint8List> _createSolidColorImage(
@@ -418,31 +436,37 @@ class AddNewBloc extends Bloc<AddNewEvent, AddNewState> {
     final generation = ++_bgColorApplyGeneration;
     final w = state.selectedwidth ?? 200;
     final h = state.selectedheight ?? 200;
-    final usesCheckerboard = _bgUsesCheckerboardPreview(event.color);
+    final previous = state.selectedBgColor ?? Colors.transparent;
+    final color = _ensureVisibleBgColor(previous, event.color);
+    final usesCheckerboard = _bgUsesCheckerboardPreview(color);
+    final pushHistory = !_bgColorHistoryPushed;
+    if (pushHistory) {
+      _bgColorHistoryPushed = true;
+    }
 
     // Update color immediately so sliders / wheels stay in sync while rendering.
     emit(
       state.copyWith(
-        selectedBgColor: event.color,
+        selectedBgColor: color,
         isBackgroundTransparent: usesCheckerboard,
         previousBackgroundBytes:
             usesCheckerboard ? state.previousBackgroundBytes : null,
       ),
     );
 
-    final imageBytes = await _createSolidColorImage(w, h, event.color);
+    final imageBytes = await _createSolidColorImage(w, h, color);
     if (generation != _bgColorApplyGeneration || isClosed) return;
 
     emit(
       state.copyWith(
         transparentBytes: imageBytes,
-        selectedBgColor: event.color,
+        selectedBgColor: color,
         isBackgroundTransparent: usesCheckerboard,
         previousBackgroundBytes:
             usesCheckerboard ? state.previousBackgroundBytes : null,
       ),
     );
-    await _applyBackgroundToEditor(imageBytes);
+    await _applyBackgroundToEditor(imageBytes, pushHistory: pushHistory);
   }
 
   /// Applies pre-cropped raster bytes as the page background.

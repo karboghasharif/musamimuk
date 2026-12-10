@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_export.dart';
 import '../../core/utils/app_toast.dart';
+import '../../presentation/notifications/notification_inbox_controller.dart';
 import '../../widgets/app_navigation_drawer.dart';
 import '../../widgets/advertisement_banner.dart';
 import 'bloc/screen_1_home_bloc.dart';
@@ -358,20 +359,61 @@ class Screen1HomeScreen extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            headerAction(
-              tooltip: 'lbl_notifications'.tr,
-              onTap: () => NavigatorService.pushNamed(
-                AppRoutes.notificationsScreen,
-              ),
-              child: SizedBox(
-                height: actionSize,
-                width: actionSize,
-                child: Icon(
-                  Icons.notifications_outlined,
-                  size: iconSize,
-                  color: primary,
-                ),
-              ),
+            ListenableBuilder(
+              listenable: NotificationInboxController.instance,
+              builder: (context, _) {
+                final unread =
+                    NotificationInboxController.instance.unreadCount;
+                final badge = unread > 99 ? '99+' : '$unread';
+                return headerAction(
+                  tooltip: 'lbl_notifications'.tr,
+                  onTap: () => NavigatorService.pushNamed(
+                    AppRoutes.notificationsScreen,
+                  ),
+                  child: SizedBox(
+                    height: actionSize,
+                    width: actionSize,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Icon(
+                          Icons.notifications_outlined,
+                          size: iconSize,
+                          color: primary,
+                        ),
+                        if (unread > 0)
+                          Positioned(
+                            top: 6,
+                            right: 6,
+                            child: Container(
+                              constraints: const BoxConstraints(
+                                minWidth: 16,
+                                minHeight: 16,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE53935),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                badge,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
             SizedBox(width: isTablet ? 10.0 : 8.h),
             headerAction(

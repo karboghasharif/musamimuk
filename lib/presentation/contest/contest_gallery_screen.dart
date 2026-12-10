@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:toastification/toastification.dart';
 
 import '../../core/app_export.dart';
+import '../../core/deeplink/app_link_config.dart';
 import '../../core/utils/app_toast.dart';
 import '../../data/models/contest_detail.dart';
 import '../../data/models/contest_submission.dart';
@@ -182,7 +183,12 @@ class _ContestGalleryScreenState extends State<ContestGalleryScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           final item = _items[index];
-          return _GalleryCard(submission: item);
+          return _GalleryCard(
+            submission: item,
+            shareUrl: widget.contestId > 0
+                ? AppLinkConfig.contestPageUrl(widget.contestId)
+                : null,
+          );
         },
       ),
     );
@@ -190,8 +196,9 @@ class _ContestGalleryScreenState extends State<ContestGalleryScreen> {
 }
 
 class _GalleryCard extends StatelessWidget {
-  const _GalleryCard({required this.submission});
+  const _GalleryCard({required this.submission, this.shareUrl});
   final ContestSubmission submission;
+  final String? shareUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -209,6 +216,7 @@ class _GalleryCard extends StatelessWidget {
                   context,
                   imageUrl: image,
                   title: title,
+                  shareUrl: shareUrl,
                   subtitle: submission.likesCount != null
                       ? '${submission.likesCount} ${'lbl_likes'.tr}'
                       : null,
@@ -242,6 +250,7 @@ class _GalleryCard extends StatelessWidget {
                             context,
                             imageUrl: image,
                             title: title,
+                            shareUrl: shareUrl,
                           ),
                           borderRadius: BorderRadius.circular(20.adaptSize),
                           child: Padding(

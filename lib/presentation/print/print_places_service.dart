@@ -41,7 +41,7 @@ class PrintPlacesService {
 
   final Dio _dio;
 
-  String get _key => GoogleMapsConfig.apiKey;
+  Future<String> _resolveKey() => GoogleMapsConfig.resolveApiKey();
 
   /// Last Places/Geocode error for UI (REQUEST_DENIED, etc.).
   String? lastError;
@@ -52,11 +52,15 @@ class PrintPlacesService {
   }) async {
     lastError = null;
     final q = query.trim();
-    if (q.length < 2 || _key.isEmpty) return const [];
+    if (q.length < 2) return const [];
+    final key = await _resolveKey();
+    if (key.isEmpty) {
+      lastError = 'msg_print_places_denied'.tr;
+      return const [];
+    }
     try {
       final body = <String, dynamic>{
         'input': q,
-        'includedRegionCodes': [GoogleMapsConfig.country],
         if (bias != null)
           'locationBias': {
             'circle': {
@@ -64,7 +68,7 @@ class PrintPlacesService {
                 'latitude': bias.latitude,
                 'longitude': bias.longitude,
               },
-              'radius': 50000.0,
+              'radius': 500000.0,
             },
           },
       };
@@ -73,7 +77,7 @@ class PrintPlacesService {
         data: body,
         options: Options(
           headers: {
-            'X-Goog-Api-Key': _key,
+            'X-Goog-Api-Key': key,
           },
         ),
       );
@@ -125,13 +129,14 @@ class PrintPlacesService {
 
   Future<PrintResolvedPlace?> details(String placeId) async {
     lastError = null;
-    if (placeId.isEmpty || _key.isEmpty) return null;
+    final key = await _resolveKey();
+    if (placeId.isEmpty || key.isEmpty) return null;
     try {
       final res = await _dio.get<Map<String, dynamic>>(
         'https://places.googleapis.com/v1/places/$placeId',
         options: Options(
           headers: {
-            'X-Goog-Api-Key': _key,
+            'X-Goog-Api-Key': key,
             'X-Goog-FieldMask':
                 'id,displayName,formattedAddress,location,addressComponents',
           },
@@ -178,13 +183,14 @@ class PrintPlacesService {
     if (native != null && native.isNotEmpty) {
       return PrintPlaceLabels(address: native, district: '');
     }
-    if (_key.isEmpty) return null;
+    final key = await _resolveKey();
+    if (key.isEmpty) return null;
     try {
       final res = await _dio.get<Map<String, dynamic>>(
         'https://maps.googleapis.com/maps/api/geocode/json',
         queryParameters: {
           'latlng': '$lat,$lng',
-          'key': _key,
+          'key': key,
           'language': 'en',
         },
       );

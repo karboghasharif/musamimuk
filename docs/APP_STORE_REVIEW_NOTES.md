@@ -91,6 +91,15 @@ Support / marketing site: https://musamimuk.com/
 
 StoreKit products should be submitted with the app (coins + Pro). Reviewer can open the paywall; use Sandbox.
 
+### IAP checklist before resubmit (Guideline 2.1b)
+
+- [ ] **Business → Paid Apps Agreement** accepted by Account Holder (ASC → Business).
+- [ ] Consumable coin products live in ASC for `com.musamimuk.ios.app`: `coins_50`, `coins_120`, `coins_500` (Ready to Submit / Approved).
+- [ ] Subscription / non-consumable Pro products: `lifetime`, `pro_yearly`, `pro_monthly` (Cleared for Sale + pricing).
+- [ ] Products attached in **RevenueCat** to offerings (current Pro offering + `coins` offering) with App Store product IDs matching ASC.
+- [ ] Sandbox tester can complete Subscribe + Buy coins without an error toast.
+- [ ] Rate App never mentions Google Play on iOS (native review / App Store only).
+
 ---
 
 ### 5) Regional differences

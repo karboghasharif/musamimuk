@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/app_export.dart';
+import '../data/size_presets.dart';
 import '../models/size_preset.dart';
 
 class SizePresetCard extends StatelessWidget {
@@ -129,7 +130,7 @@ class SizePresetCard extends StatelessWidget {
                   ],
                   Expanded(
                     child: Text(
-                      preset.name,
+                      localizedSizePresetName(preset.name),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(

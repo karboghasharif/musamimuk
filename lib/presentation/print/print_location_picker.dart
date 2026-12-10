@@ -176,6 +176,9 @@ class _PrintLocationPickerState extends State<PrintLocationPicker> {
   bool _syncingFields = false;
   bool _locating = false;
   bool _geocoding = false;
+  bool _cameraFromCode = false;
+  bool _userMovedCamera = false;
+  LatLng? _cameraTarget;
   Timer? _geocodeDebounce;
 
   @override
@@ -260,9 +263,11 @@ class _PrintLocationPickerState extends State<PrintLocationPicker> {
     }
     widget.onChanged?.call();
     if (moveCamera) {
+      _cameraFromCode = true;
       await _mapController?.animateCamera(
         CameraUpdate.newLatLngZoom(pin, 16),
       );
+      _cameraFromCode = false;
     }
     if (geocode && labels == null) {
       _scheduleGeocode(pin, force: geocodeForce);
@@ -310,7 +315,8 @@ class _PrintLocationPickerState extends State<PrintLocationPicker> {
     if (!mounted) return;
     setState(() => _geocoding = false);
     if (labels == null) {
-      if (GoogleMapsConfig.apiKey.isNotEmpty) {
+      final key = await GoogleMapsConfig.resolveApiKey();
+      if (key.isNotEmpty && mounted) {
         showAppToast(
           'msg_print_address_lookup_failed'.tr,
           type: ToastificationType.warning,
@@ -472,6 +478,24 @@ class _PrintLocationPickerState extends State<PrintLocationPicker> {
                     zoomControlsEnabled: false,
                     mapToolbarEnabled: false,
                     compassEnabled: false,
+                    onCameraMoveStarted: () {
+                      if (_cameraFromCode) return;
+                      _userMovedCamera = true;
+                    },
+                    onCameraMove: (position) {
+                      if (_userMovedCamera) _cameraTarget = position.target;
+                    },
+                    onCameraIdle: () {
+                      final target = _cameraTarget;
+                      if (!_userMovedCamera || target == null) return;
+                      _userMovedCamera = false;
+                      _cameraTarget = null;
+                      if ((target.latitude - _pin.latitude).abs() < 0.00002 &&
+                          (target.longitude - _pin.longitude).abs() < 0.00002) {
+                        return;
+                      }
+                      unawaited(_applyPin(target));
+                    },
                     onMapCreated: (c) async {
                       _mapController = c;
                       await c.animateCamera(

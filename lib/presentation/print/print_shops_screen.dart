@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:toastification/toastification.dart';
 
 import '../../core/app_export.dart';
+import '../../core/utils/app_toast.dart';
 import '../../core/network/api_utils.dart';
 import '../../core/network/authenticated_image.dart';
 import '../../data/models/print_models.dart';
@@ -168,6 +170,28 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
       return '${'msg_print_shops_with_specs'.tr}\n$line';
     }
     return 'msg_print_shops_with_specs'.tr;
+  }
+
+  Future<void> _chatWithShop(PrintShopSummary shop) async {
+    final result = await _repo.openConversation(
+      shopId: shop.id,
+      body: 'lbl_print_hello_shop'.tr,
+    );
+    if (!mounted) return;
+    if (result is PrintFailure<PrintConversation>) {
+      showAppToast(result.message, type: ToastificationType.error);
+      return;
+    }
+    final conversation = (result as PrintSuccess<PrintConversation>).data;
+    NavigatorService.pushNamed(
+      AppRoutes.printChatScreen,
+      arguments: {
+        'conversationId': conversation.id,
+        'shopId': shop.id,
+        'viewer': 'customer',
+        'thread': 'customer_shop',
+      },
+    );
   }
 
   void _openShop(PrintShopSummary shop) {
@@ -411,6 +435,9 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
           return _NearestShopCard(
             shop: _shops[index],
             onTap: () => _openShop(_shops[index]),
+            onChat: widget.request == null
+                ? () => _chatWithShop(_shops[index])
+                : null,
           );
         },
       ),
@@ -460,10 +487,15 @@ class _OpenNowPill extends StatelessWidget {
 }
 
 class _NearestShopCard extends StatelessWidget {
-  const _NearestShopCard({required this.shop, required this.onTap});
+  const _NearestShopCard({
+    required this.shop,
+    required this.onTap,
+    this.onChat,
+  });
 
   final PrintShopSummary shop;
   final VoidCallback onTap;
+  final VoidCallback? onChat;
 
   static final _ordersFmt = NumberFormat.decimalPattern();
 
@@ -533,25 +565,25 @@ class _NearestShopCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 48.adaptSize,
-                    height: 48.adaptSize,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppDs.printGold.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AppDs.printGold.withValues(alpha: 0.45),
-                      ),
-                    ),
-                    child: Text(
-                      _initial,
-                      style: TextStyle(
-                        color: AppDs.printGold,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14.fSize,
-                      ),
-                    ),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: (shop.logoUrl ?? '').trim().isNotEmpty
+                        ? Image(
+                            image: musamiAuthenticatedNetworkImage(
+                              shop.logoUrl!.trim(),
+                            ),
+                            width: 48.adaptSize,
+                            height: 48.adaptSize,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => _ShopAvatarFallback(
+                              initial: _initial,
+                              size: 48.adaptSize,
+                            ),
+                          )
+                        : _ShopAvatarFallback(
+                            initial: _initial,
+                            size: 48.adaptSize,
+                          ),
                   ),
                   SizedBox(width: 12.h),
                   Expanded(
@@ -631,6 +663,15 @@ class _NearestShopCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (onChat != null)
+                    IconButton(
+                      tooltip: 'lbl_print_chat'.tr,
+                      onPressed: onChat,
+                      icon: const Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        color: AppDs.printGold,
+                      ),
+                    ),
                 ],
               ),
               SizedBox(height: 10.v),
@@ -777,6 +818,40 @@ class _NearestShopCard extends StatelessWidget {
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ShopAvatarFallback extends StatelessWidget {
+  const _ShopAvatarFallback({
+    required this.initial,
+    required this.size,
+  });
+
+  final String initial;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppDs.printGold.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppDs.printGold.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Text(
+        initial,
+        style: TextStyle(
+          color: AppDs.printGold,
+          fontWeight: FontWeight.w800,
+          fontSize: 14.fSize,
         ),
       ),
     );

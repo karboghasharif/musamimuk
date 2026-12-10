@@ -1,4 +1,30 @@
+import '../../../core/app_export.dart';
 import '../models/size_preset.dart';
+
+/// English preset names stay the stored id. The card shows the translation.
+String localizedSizePresetName(String name) {
+  const keys = <String, String>{
+    'Square': 'lbl_square',
+    'Landscape': 'lbl_size_landscape',
+    'Portrait': 'lbl_portrait',
+    'Instagram Post': 'lbl_size_instagram_post',
+    'Instagram Portrait': 'lbl_size_instagram_portrait',
+    'Instagram Reel': 'lbl_size_instagram_reel',
+    'Facebook Story': 'lbl_size_facebook_story',
+    'Facebook Post': 'lbl_size_facebook_post',
+    'YouTube Thumbnail': 'lbl_size_youtube_thumb',
+    'YouTube Channel Art': 'lbl_size_youtube_art',
+    'Blog Post': 'lbl_size_blog',
+    'Banner Ad': 'lbl_size_banner',
+    'A4 Page': 'lbl_size_a4',
+    'Business Card': 'lbl_size_card',
+    'Resume': 'lbl_size_resume',
+  };
+  final key = keys[name];
+  if (key == null) return name;
+  final translated = key.tr;
+  return translated == key ? name : translated;
+}
 
 const List<SizePreset> kDesignSizePresets = [
   SizePreset(

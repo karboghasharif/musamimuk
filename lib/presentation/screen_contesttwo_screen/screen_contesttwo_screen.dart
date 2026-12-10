@@ -4,6 +4,7 @@ import '../../core/deeplink/app_link_config.dart';
 import '../../core/utils/app_toast.dart';
 import '../../data/repositories/contest_repository.dart';
 import '../../presentation/contest/contest_gallery_screen.dart';
+import '../../presentation/contest/widgets/contest_about_body.dart';
 import '../../presentation/contest/widgets/contest_countdown_timer.dart';
 import '../../presentation/contest/widgets/contest_image_viewer.dart';
 import '../../presentation/contest/widgets/contest_primary_action_button.dart';
@@ -413,12 +414,7 @@ class ScreenContesttwoScreen extends StatelessWidget {
           SizedBox(height: AppDs.space6.v),
           ContestSectionCard(
             title: 'lbl_about_contest'.tr,
-            child: Text(
-              description,
-              style: AppTypography.secondary(theme).copyWith(
-                height: 1.45,
-              ),
-            ),
+            child: ContestAboutBody(source: description),
           ),
         ],
         SizedBox(height: AppDs.space8.v),

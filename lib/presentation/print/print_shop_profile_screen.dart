@@ -105,12 +105,15 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
             ? (request['dropoffLng'] as num).toDouble()
             : null,
       );
-    } else {
+    } else if (widget.orderId > 0) {
       result = await _repo.startChat(
         shopId: widget.shopId,
         orderId: widget.orderId,
         body: 'lbl_print_hello_shop'.tr,
       );
+    } else {
+      await _openDirectChat();
+      return;
     }
     if (!mounted) return;
     setState(() => _chatting = false);
@@ -126,6 +129,33 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
       arguments: {
         if (order.conversationId != null) 'conversationId': order.conversationId,
         'orderId': order.id,
+        'shopId': widget.shopId,
+        'viewer': 'customer',
+        'thread': 'customer_shop',
+      },
+    );
+  }
+
+  /// Opens the shop thread with no print order.
+  Future<void> _openDirectChat() async {
+    if (!_chatting) {
+      setState(() => _chatting = true);
+    }
+    final opened = await _repo.openConversation(
+      shopId: widget.shopId,
+      body: 'lbl_print_hello_shop'.tr,
+    );
+    if (!mounted) return;
+    setState(() => _chatting = false);
+    if (opened is PrintFailure<PrintConversation>) {
+      showAppToast(opened.message, type: ToastificationType.error);
+      return;
+    }
+    final conversation = (opened as PrintSuccess<PrintConversation>).data;
+    NavigatorService.pushNamed(
+      AppRoutes.printChatScreen,
+      arguments: {
+        'conversationId': conversation.id,
         'shopId': widget.shopId,
         'viewer': 'customer',
         'thread': 'customer_shop',
@@ -357,13 +387,35 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
           ? SafeArea(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(16.h, 8.v, 16.h, 12.v),
-                child: PrintGoldButton(
-                  label: _hasPrintRequest
-                      ? 'lbl_print_request_quote'.tr
-                      : 'lbl_print_chat'.tr,
-                  loading: _chatting,
-                  onPressed: _chat,
-                ),
+                child: _hasPrintRequest
+                    ? Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: _chatting ? null : _openDirectChat,
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size.fromHeight(48),
+                                side: const BorderSide(color: AppDs.printGold),
+                                foregroundColor: AppDs.printGold,
+                              ),
+                              child: Text('lbl_print_chat'.tr),
+                            ),
+                          ),
+                          SizedBox(width: 10.h),
+                          Expanded(
+                            child: PrintGoldButton(
+                              label: 'lbl_print_request_quote'.tr,
+                              loading: _chatting,
+                              onPressed: _chat,
+                            ),
+                          ),
+                        ],
+                      )
+                    : PrintGoldButton(
+                        label: 'lbl_print_chat'.tr,
+                        loading: _chatting,
+                        onPressed: _openDirectChat,
+                      ),
               ),
             )
           : null,
