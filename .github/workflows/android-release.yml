@@ -172,6 +172,7 @@ jobs:
           releaseFiles: build/app/outputs/bundle/release/app-release.aab
           tracks: ${{ github.event.inputs.track || 'production' }}
           status: completed
-          # Play Console currently sends changes for review automatically.
-          # Setting changesNotSentForReview=true makes the upload API reject the edit.
-          changesNotSentForReview: false
+          # When Play has a policy hold / Broken Functionality block, the API
+          # rejects auto-review commits. Upload the bundle, then send from
+          # Publishing overview in Play Console.
+          changesNotSentForReview: true
