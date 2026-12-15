@@ -56,6 +56,15 @@ android {
     }
 
     buildTypes {
+        // Use the upload keystore for debug too when present. Google Sign-In
+        // matches package + signing SHA; the default debug.keystore SHA cannot
+        // be registered here (OAuth client already exists in another GCP project).
+        getByName("debug") {
+            val releaseConfig = signingConfigs.findByName("release")
+            if (releaseConfig?.storeFile?.exists() == true) {
+                signingConfig = releaseConfig
+            }
+        }
         release {
             signingConfig = signingConfigs.getByName("release")
         }

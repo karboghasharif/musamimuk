@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:material_ui/material_ui.dart' show ThemeMode;
 
+import '../../../core/config/app_payments.dart';
 import '../../models/print_models.dart';
 
 /// Present Stripe PaymentSheet for print order checkout (Phase A).
@@ -24,6 +25,9 @@ class PrintStripeService {
 
   /// Returns true when the customer completed payment in PaymentSheet.
   Future<bool> presentPaymentSheet(PrintStripeCheckout checkout) async {
+    if (AppPayments.disabled) {
+      throw StateError('Payments are temporarily unavailable in the iOS app.');
+    }
     if (!checkout.needsClientPayment) {
       return checkout.status == 'succeeded';
     }

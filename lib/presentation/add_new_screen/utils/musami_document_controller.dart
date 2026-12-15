@@ -36,6 +36,9 @@ class MusamiDocumentController extends ChangeNotifier {
   bool _busy = false;
   bool _preferEnvelope;
 
+  /// Wired by the editor so exports include page BG + bare widget capture.
+  Future<String?> Function(ProImageEditorState editor)? exportHistory;
+
   MusamiDocument get document => _doc;
   List<MusamiPage> get pages => _doc.pages;
   String get activePageId => _doc.activePageId;
@@ -58,6 +61,8 @@ class MusamiDocumentController extends ChangeNotifier {
   }
 
   Future<String?> _exportCurrent(ProImageEditorState editor) {
+    final custom = exportHistory;
+    if (custom != null) return custom(editor);
     return musamiExportDesignStateHistory(editor);
   }
 

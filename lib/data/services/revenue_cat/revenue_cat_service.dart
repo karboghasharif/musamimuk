@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:purchases_ui_flutter/purchases_ui_flutter.dart';
 
+import '../../../core/config/app_payments.dart';
 import '../../../core/config/revenue_cat_config.dart';
 
 /// Central RevenueCat wrapper: configure, identity, entitlements, paywall,
@@ -28,6 +29,11 @@ class RevenueCatService {
   /// Call once early in [main] after [WidgetsFlutterBinding.ensureInitialized].
   Future<bool> configure({String? appUserId}) async {
     if (_configured) return true;
+
+    if (AppPayments.disabled) {
+      debugPrint('RevenueCat: skipped configure — payments disabled on iOS.');
+      return false;
+    }
 
     final apiKey = RevenueCatConfig.resolveApiKey();
     if (apiKey == null || apiKey.isEmpty) {

@@ -187,6 +187,106 @@ void main() {
     expect(layer.meta?['musamiClipMaskUrl'], 'https://example.com/mask.png');
   });
 
+  test('redesign import does not rescale layer size from screen fit', () {
+    final configs = musamiDesignImportConfigs();
+    expect(configs.recalculateSizeAndPosition, isFalse);
+    expect(configs.mergeMode, ImportEditorMergeMode.replace);
+  });
+
+  test('photo scale and width survive design_data round-trip', () {
+    final sticker = WidgetLayer(
+      widget: const SizedBox(width: 400, height: 200),
+      width: 400,
+      scale: 0.22,
+      offset: const Offset(12, -8),
+      exportConfigs: const WidgetLayerExportConfigs(
+        networkUrl: 'https://example.com/mustache.png',
+      ),
+      meta: const {
+        'musamiLayerKind': 'png',
+        'musamiAspect': 0.5,
+        'musamiImageAspect': 0.5,
+      },
+    );
+
+    final imported = musamiTryParseDesignImportHistory(
+      jsonEncode(buildMinifiedExportMap([sticker])),
+    );
+    expect(imported, isNotNull);
+    final layer =
+        imported!.stateHistory.last.layers.whereType<WidgetLayer>().single;
+    expect(layer.width, closeTo(400, 0.001));
+    expect(layer.scale, closeTo(0.22, 0.001));
+    expect(layer.offset.dx, closeTo(12, 0.001));
+    expect(layer.offset.dy, closeTo(-8, 0.001));
+  });
+
+  test('meta-only exportConfigs is not a restore source', () {
+    const empty = WidgetLayerExportConfigs();
+    expect(musamiExportConfigsHasRestoreSource(empty), isFalse);
+
+    const metaOnly = WidgetLayerExportConfigs(
+      meta: {'musamiLayerKind': 'gallery', 'musamiImageTintArgb': 0xFFFF0000},
+    );
+    expect(musamiExportConfigsHasRestoreSource(metaOnly), isFalse);
+    expect(metaOnly.hasParameter, isTrue);
+
+    final aligned = musamiExportConfigsAlignedWithMeta(
+      metaOnly,
+      {'musamiLayerKind': 'gallery'},
+    );
+    expect(aligned.hasParameter, isFalse);
+    expect(musamiExportConfigsHasRestoreSource(aligned), isFalse);
+
+    const withUrl = WidgetLayerExportConfigs(
+      networkUrl: 'https://example.com/a.png',
+    );
+    final alignedUrl = musamiExportConfigsAlignedWithMeta(
+      withUrl,
+      {'musamiLayerKind': 'png'},
+    );
+    expect(alignedUrl.networkUrl, 'https://example.com/a.png');
+    expect(alignedUrl.meta?['musamiLayerKind'], 'png');
+  });
+
+  test('page chrome meta survives minify history injection + parse', () {
+    const bg = Color(0xFF4CAF50);
+    final chrome = musamiPageChromeMeta(bgColor: bg, isTransparent: false);
+    expect(chrome[kMusamiPageBgArgbMetaKey], bg.toARGB32());
+    expect(chrome[kMusamiPageBgTransparentMetaKey], isFalse);
+
+    final map = buildMinifiedExportMap([
+      TextLayer(
+        text: 'Hello',
+        color: Colors.white,
+        background: const Color(0x00000000),
+        colorMode: LayerBackgroundMode.onlyColor,
+      ),
+    ]);
+    musamiInjectPageChromeIntoExportMap(map, chrome);
+
+    final history = map['h'] as List;
+    final stepMeta = (history.last as Map)['m'] as Map;
+    expect(stepMeta[kMusamiPageBgArgbMetaKey], bg.toARGB32());
+
+    final imported = musamiTryParseDesignImportHistory(jsonEncode(map));
+    expect(imported, isNotNull);
+    final restored = musamiPageChromeFromHistoryMeta(
+      imported!.stateHistory.last.meta,
+    );
+    expect(restored.color?.toARGB32(), bg.toARGB32());
+    expect(restored.transparent, isFalse);
+  });
+
+  test('transparent page chrome round-trips', () {
+    final chrome = musamiPageChromeMeta(
+      bgColor: Colors.red.withValues(alpha: 0),
+      isTransparent: true,
+    );
+    final parsed = musamiPageChromeFromHistoryMeta(chrome);
+    expect(parsed.transparent, isTrue);
+  });
+
   test('legacy photo without fit keys stays crop after round-trip', () {
     final legacy = WidgetLayer(
       widget: const SizedBox(width: 200, height: 200),

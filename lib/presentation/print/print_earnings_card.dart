@@ -3,6 +3,7 @@ import 'package:toastification/toastification.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_export.dart';
+import '../../core/config/app_payments.dart';
 import '../../core/utils/app_toast.dart';
 import '../../data/models/print_models.dart';
 import '../../data/repositories/print_repository.dart';
@@ -41,6 +42,13 @@ class _PrintEarningsCardState extends State<PrintEarningsCard> {
   }
 
   Future<void> _withdraw() async {
+    if (AppPayments.disabled) {
+      showAppToast(
+        'msg_payments_disabled_ios'.tr,
+        type: ToastificationType.warning,
+      );
+      return;
+    }
     // Always refresh in case onboarding finished while this screen was open.
     await _repo.refreshStripeConnect(widget.kind);
     if (!mounted) return;

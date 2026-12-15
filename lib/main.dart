@@ -178,118 +178,119 @@ Future<void> _bootServices() async {
   unawaited(UserFontLibrary.instance.ensureLoaded());
 }
 
-/// [ListenableBuilder] wraps only [MaterialApp] so locale changes rebuild
-/// routes without recreating [BlocProvider] trees above it.
+/// Blocs stay above [Sizer]. [Sizer] uses [LayoutBuilder], which rebuilds on
+/// keyboard/safe-area changes — recreating [BlocProvider]s there disposed
+/// InheritedWidgets while routes still depended on them (`_dependents.isEmpty`).
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Sizer(
-      builder: (context, orientation, deviceType) {
-        return MultiBlocProvider(
-          providers: [
-            BlocProvider<AddNewBloc>(
-              create: (context) => AddNewBloc(AddNewState()),
-            ),
-            BlocProvider<WalletBloc>(
-              create: (context) =>
-                  WalletBloc()..add(const WalletBootstrapEvent()),
-            ),
-          ],
-          child: BlocProvider(
-            create: (context) =>
-                ThemeBloc(ThemeState(themeType: PrefUtils().getThemeData())),
-            child: BlocBuilder<ThemeBloc, ThemeState>(
-              builder: (context, state) {
-                return ListenableBuilder(
-                  listenable: appLocaleNotifier,
-                  builder: (context, _) {
-                    final code = appLocaleNotifier.languageCode;
-                    final Locale? localeOverride =
-                        (code == 'ar' || code == 'en') ? Locale(code!) : null;
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<AddNewBloc>(
+          create: (context) => AddNewBloc(AddNewState()),
+        ),
+        BlocProvider<WalletBloc>(
+          create: (context) =>
+              WalletBloc()..add(const WalletBootstrapEvent()),
+        ),
+        BlocProvider<ThemeBloc>(
+          create: (context) =>
+              ThemeBloc(ThemeState(themeType: PrefUtils().getThemeData())),
+        ),
+      ],
+      child: Sizer(
+        builder: (context, orientation, deviceType) {
+          return BlocBuilder<ThemeBloc, ThemeState>(
+            builder: (context, state) {
+              return ListenableBuilder(
+                listenable: appLocaleNotifier,
+                builder: (context, _) {
+                  final code = appLocaleNotifier.languageCode;
+                  final Locale? localeOverride =
+                      (code == 'ar' || code == 'en') ? Locale(code!) : null;
 
-                    return ToastificationWrapper(
-                      config: const ToastificationConfig(
-                        alignment: Alignment.bottomCenter,
-                      ),
-                      child: MaterialApp(
-                        key: ValueKey<int>(appLocaleNotifier.localeRevision),
-                        theme: theme,
-                        title: 'Musamimuk',
-                        navigatorKey: NavigatorService.navigatorKey,
-                        debugShowCheckedModeBanner: false,
-                        localizationsDelegates: const [
-                          AppLocalizationDelegate(),
-                          // Flutter Material / Cupertino (app chrome, sheets, etc.)
-                          GlobalMaterialLocalizations.delegate,
-                          GlobalWidgetsLocalizations.delegate,
-                          GlobalCupertinoLocalizations.delegate,
-                          // material_ui MaterialLocalizations for pro_image_editor
-                          // TextField (RoundedBackgroundTextField) — without this,
-                          // the text editor shows "No MaterialLocalizations found".
-                          material_ui.GlobalMaterialLocalizations.delegate,
-                        ],
-                        supportedLocales: const [Locale('en'), Locale('ar')],
-                        locale: localeOverride,
-                        localeListResolutionCallback: localeOverride != null
-                            ? null
-                            : (locales, supported) =>
-                                  AppLocalization.resolveMatchingLocale(
-                                    locales,
-                                    supported.toList(growable: false),
-                                  ),
-                        navigatorObservers: [AppRouteObserver.instance],
-                        builder: (context, child) {
-                          AppLocalization.setMaterialAppBuilderContext(context);
-                          return ListenableBuilder(
-                            listenable: GlobalLoadingController.instance,
-                            builder: (context, _) {
-                              final loading =
-                                  GlobalLoadingController.instance.isLoading;
-                              return AppLoadingOverlay(
-                                isLoading: loading,
-                                message:
-                                    GlobalLoadingController.instance.message,
-                                child: PrintOpenOrderHost(
-                                  child: child ?? const SizedBox.shrink(),
+                  return ToastificationWrapper(
+                    config: const ToastificationConfig(
+                      alignment: Alignment.bottomCenter,
+                    ),
+                    child: MaterialApp(
+                      key: ValueKey<int>(appLocaleNotifier.localeRevision),
+                      theme: theme,
+                      title: 'Musamimuk',
+                      navigatorKey: NavigatorService.navigatorKey,
+                      debugShowCheckedModeBanner: false,
+                      localizationsDelegates: const [
+                        AppLocalizationDelegate(),
+                        // Flutter Material / Cupertino (app chrome, sheets, etc.)
+                        GlobalMaterialLocalizations.delegate,
+                        GlobalWidgetsLocalizations.delegate,
+                        GlobalCupertinoLocalizations.delegate,
+                        // material_ui MaterialLocalizations for pro_image_editor
+                        // TextField (RoundedBackgroundTextField) — without this,
+                        // the text editor shows "No MaterialLocalizations found".
+                        material_ui.GlobalMaterialLocalizations.delegate,
+                      ],
+                      supportedLocales: const [Locale('en'), Locale('ar')],
+                      locale: localeOverride,
+                      localeListResolutionCallback: localeOverride != null
+                          ? null
+                          : (locales, supported) =>
+                                AppLocalization.resolveMatchingLocale(
+                                  locales,
+                                  supported.toList(growable: false),
                                 ),
-                              );
-                            },
-                          );
-                        },
-                        initialRoute: AppRoutes.initialRoute,
-                        routes: AppRoutes.routes,
-                        // Cold-start deep links (musamimuk://open/…) arrive as the
-                        // Flutter initial route. Always boot splash; AppDeepLinkService
-                        // routes after markNavigationReady (avoids DL-01 black screen).
-                        onGenerateInitialRoutes: (String initialRouteName) {
-                          return [
-                            MaterialPageRoute<void>(
-                              settings: const RouteSettings(
-                                name: AppRoutes.initialRoute,
+                      navigatorObservers: [AppRouteObserver.instance],
+                      builder: (context, child) {
+                        AppLocalization.setMaterialAppBuilderContext(context);
+                        return ListenableBuilder(
+                          listenable: GlobalLoadingController.instance,
+                          builder: (context, _) {
+                            final loading =
+                                GlobalLoadingController.instance.isLoading;
+                            return AppLoadingOverlay(
+                              isLoading: loading,
+                              message:
+                                  GlobalLoadingController.instance.message,
+                              child: PrintOpenOrderHost(
+                                child: child ?? const SizedBox.shrink(),
                               ),
-                              builder: AppRoutes.routes[AppRoutes.initialRoute]!,
-                            ),
-                          ];
-                        },
-                        onUnknownRoute: (settings) {
-                          return MaterialPageRoute<void>(
+                            );
+                          },
+                        );
+                      },
+                      initialRoute: AppRoutes.initialRoute,
+                      routes: AppRoutes.routes,
+                      // Cold-start deep links (musamimuk://open/…) arrive as the
+                      // Flutter initial route. Always boot splash; AppDeepLinkService
+                      // routes after markNavigationReady (avoids DL-01 black screen).
+                      onGenerateInitialRoutes: (String initialRouteName) {
+                        return [
+                          MaterialPageRoute<void>(
                             settings: const RouteSettings(
                               name: AppRoutes.initialRoute,
                             ),
                             builder: AppRoutes.routes[AppRoutes.initialRoute]!,
-                          );
-                        },
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-        );
-      },
+                          ),
+                        ];
+                      },
+                      onUnknownRoute: (settings) {
+                        return MaterialPageRoute<void>(
+                          settings: const RouteSettings(
+                            name: AppRoutes.initialRoute,
+                          ),
+                          builder: AppRoutes.routes[AppRoutes.initialRoute]!,
+                        );
+                      },
+                    ),
+                  );
+                },
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }

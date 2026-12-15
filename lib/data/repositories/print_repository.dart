@@ -86,8 +86,10 @@ class PrintRepository {
     String? q,
     String? sort,
     int? level,
+    String? country,
   }) async {
     try {
+      final countryTrim = country?.trim() ?? '';
       final response = await _dio.get<Map<String, dynamic>>(
         'print/shops',
         queryParameters: {
@@ -100,6 +102,7 @@ class PrintRepository {
           if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
           if (sort != null && sort.trim().isNotEmpty) 'sort': sort.trim(),
           if (level != null) 'level': level,
+          if (countryTrim.isNotEmpty) 'country': countryTrim,
         },
       );
       final data = response.data;

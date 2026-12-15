@@ -379,6 +379,12 @@ class PrintVerifiedReviewList extends StatelessWidget {
 
   final List<PrintReview> reviews;
 
+  String _scoreLabel(String key) {
+    final trKey = 'lbl_print_dim_$key';
+    final label = trKey.tr;
+    return label == trKey ? key.replaceAll('_', ' ') : label;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (reviews.isEmpty) {
@@ -393,39 +399,94 @@ class PrintVerifiedReviewList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: reviews
           .map(
-            (review) => Padding(
-              padding: EdgeInsets.only(bottom: AppDs.space2.v),
-              child: Container(
-                padding: EdgeInsets.all(AppDs.space3.h),
-                decoration: BoxDecoration(
-                  color: AppDs.surfaceRaised,
-                  borderRadius: BorderRadius.circular(AppDs.radiusMd),
-                  border: Border.all(color: AppDs.atelierHairline(0.1)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${review.overall.toStringAsFixed(1)} ★ · ${'lbl_print_verified_review'.tr}',
+            (review) {
+              final scoreChips = <Widget>[];
+              review.scores.forEach((key, value) {
+                final label = _scoreLabel(key);
+                final num? n = value is num
+                    ? value
+                    : num.tryParse(value?.toString() ?? '');
+                if (n == null) return;
+                scoreChips.add(
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 8.h,
+                      vertical: 4.v,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppDs.atelierInk,
+                      borderRadius: BorderRadius.circular(AppDs.radiusSm),
+                    ),
+                    child: Text(
+                      '$label ${n.toStringAsFixed(n % 1 == 0 ? 0 : 1)}',
                       style: AppTypography.caption(theme).copyWith(
-                        color: AppDs.atelierBrass,
-                        fontWeight: FontWeight.w700,
+                        color: AppDs.textOnDarkSecondary,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (review.comment != null && review.comment!.isNotEmpty)
-                      Padding(
-                        padding: EdgeInsets.only(top: AppDs.space1.v),
-                        child: Text(
-                          review.comment!,
-                          style: AppTypography.secondary(theme).copyWith(
-                            color: AppDs.textOnDarkSecondary,
+                  ),
+                );
+              });
+              final created = (review.createdAt ?? '').trim();
+              return Padding(
+                padding: EdgeInsets.only(bottom: AppDs.space2.v),
+                child: Container(
+                  padding: EdgeInsets.all(AppDs.space3.h),
+                  decoration: BoxDecoration(
+                    color: AppDs.surfaceRaised,
+                    borderRadius: BorderRadius.circular(AppDs.radiusMd),
+                    border: Border.all(color: AppDs.atelierHairline(0.1)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${review.overall.toStringAsFixed(1)} ★ · ${'lbl_print_verified_review'.tr}',
+                              style: AppTypography.caption(theme).copyWith(
+                                color: AppDs.atelierBrass,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          if (created.isNotEmpty)
+                            Text(
+                              created.length >= 10
+                                  ? created.substring(0, 10)
+                                  : created,
+                              style: AppTypography.caption(theme).copyWith(
+                                color: AppDs.textOnDarkSecondary,
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (review.comment != null &&
+                          review.comment!.isNotEmpty)
+                        Padding(
+                          padding: EdgeInsets.only(top: AppDs.space1.v),
+                          child: Text(
+                            review.comment!,
+                            style: AppTypography.secondary(theme).copyWith(
+                              color: AppDs.textOnDarkPrimary,
+                              height: 1.35,
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                      if (scoreChips.isNotEmpty) ...[
+                        SizedBox(height: AppDs.space2.v),
+                        Wrap(
+                          spacing: 6.h,
+                          runSpacing: 6.v,
+                          children: scoreChips,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           )
           .toList(),
     );

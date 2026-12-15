@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:musamimuk/core/config/app_payments.dart';
 import 'package:musamimuk/core/config/revenue_cat_config.dart';
 import 'package:musamimuk/core/utils/pref_utils.dart';
 import 'package:musamimuk/data/models/wallet_models.dart';
@@ -218,6 +219,10 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
     WalletBuyPackageEvent event,
     Emitter<WalletState> emit,
   ) async {
+    if (AppPayments.disabled) {
+      emit(state.copyWith(errorMessage: 'msg_payments_disabled_ios'));
+      return;
+    }
     if (PrefUtils().isGuestAccount()) {
       emit(state.copyWith(errorMessage: 'guest_required'));
       return;
@@ -336,6 +341,10 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
     WalletCreditRevenueCatPurchaseEvent event,
     Emitter<WalletState> emit,
   ) async {
+    if (AppPayments.disabled) {
+      emit(state.copyWith(errorMessage: 'msg_payments_disabled_ios'));
+      return;
+    }
     if (PrefUtils().isGuestAccount()) {
       emit(state.copyWith(errorMessage: 'guest_required'));
       return;

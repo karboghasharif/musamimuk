@@ -1037,6 +1037,8 @@ final Map<String, String> enUs = {
   "msg_coins_amount": "{coins} coins",
   "msg_coins_with_bonus": "{coins} coins + {bonus} bonus",
   "msg_iap_unavailable": "In-app purchases are unavailable on this device.",
+  "msg_payments_disabled_ios":
+      "Payments are temporarily unavailable in the iOS app. You can keep using free and coin-based features.",
   "msg_wallet_transactions_empty": "No wallet activity yet.",
   // RevenueCat / Musamimuk Pro
   "lbl_restore_purchases": "Restore purchases",
@@ -1223,9 +1225,15 @@ final Map<String, String> enUs = {
   "lbl_print_open_now": "Open now",
   "msg_print_orders_completed": "{count} orders completed",
   "msg_print_no_shops_nearby":
-      "No print shops found within 25 km. Try again with location on, or relax Open now.",
+      "No verified shops within {km} km in your country. Try again with location on, or relax Open now.",
   "msg_print_no_shops_nearby_filters":
-      "No print shops found within 25 km for these filters. Try another sort, turn Open now back on, or move closer.",
+      "No shops within {km} km in your country for these filters. Try another sort, turn Open now back on, or widen the distance.",
+  "lbl_print_radius_km": "{km} km",
+  "lbl_print_radius_custom": "Custom",
+  "lbl_print_radius_custom_hint": "Enter distance in km",
+  "msg_print_radius_invalid": "Enter a valid distance greater than 0.",
+  "msg_print_pickup_pin_hint":
+      "Set your map pin so we can list verified shops near you.",
   "lbl_print_verified": "Verified",
   "lbl_print_shop_profile": "Shop",
   "lbl_print_orders": "orders",
@@ -1606,6 +1614,11 @@ final Map<String, String> enUs = {
   "msg_print_logo_saved": "Shop profile image updated.",
   "msg_print_portfolio_updated": "Portfolio photo updated.",
   "msg_print_portfolio_empty": "No portfolio photos yet.",
+  "msg_print_portfolio_empty_hint":
+      "This shop has not uploaded work samples yet.",
+  "lbl_print_mins": "min",
+  "lbl_print_response_time": "Typical reply",
+  "lbl_print_review_count": "reviews",
   "msg_print_marketplace_disabled": "Print marketplace is temporarily unavailable.",
   "msg_print_iban_invalid":
       "Enter a valid Saudi IBAN (SA + 22 digits, with a correct bank checksum).",

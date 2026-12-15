@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:toastification/toastification.dart';
 
 import '../../core/app_export.dart';
+import '../../core/config/app_payments.dart';
 import '../../core/utils/app_toast.dart';
 import '../../core/utils/saudi_iban.dart';
 import '../../data/repositories/referral_repository.dart';
@@ -120,6 +121,13 @@ class _ReferralScreenState extends State<ReferralScreen> {
   }
 
   Future<void> _withdraw() async {
+    if (AppPayments.disabled) {
+      showAppToast(
+        'msg_payments_disabled_ios'.tr,
+        type: ToastificationType.warning,
+      );
+      return;
+    }
     final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0;
     setState(() => _busy = true);
     final result = await _repo.withdraw(

@@ -63,8 +63,8 @@ UGC: public designs appear in Online Designs / contests. To report inappropriate
 | BG remove | Editor or dedicated remove-background entry → pick photo → process |
 | QR | QR tool from home/tools → enter data → insert into design |
 | Contests | Contests → open active contest → submit a design from My Designs |
-| Coins / Pro | Profile or coin chip → Coin Store / Pro paywall (Sandbox) |
-| Print (optional) | Print mode → browse shops (maps may need location permission) |
+| Coins / Pro | Profile or coin chip → Coin Store / Pro (purchases disabled on iOS builds) |
+| Print (optional) | Print mode → browse shops (maps may need location permission; card pay disabled on iOS) |
 | Account deletion | Profile → **Delete account** → confirm |
 
 Contact for review help: Fahadgallery26@gmail.com · +966576359762  
@@ -85,8 +85,8 @@ Support / marketing site: https://musamimuk.com/
 | OpenAI / ChatGPT (server-side) | AI Studio + editor AI commands |
 | Background-removal providers (server-side) | AI cutouts |
 | Unsplash / Pexels / Pixabay (and related asset APIs) | Stock imagery in Online Assets |
-| Apple In-App Purchase | Coin packs (consumable) |
-| RevenueCat | Musamimuk Pro subscriptions (`musamimuk_pro`) |
+| Apple In-App Purchase | Coin packs (consumable) — currently disabled in the iOS binary |
+| RevenueCat | Musamimuk Pro subscriptions (`musamimuk_pro`) — currently disabled in the iOS binary |
 | Stripe Connect (print earnings, where enabled) | Print shop/rider payouts — not required for design review |
 
 StoreKit products should be submitted with the app (coins + Pro). Reviewer can open the paywall; use Sandbox.

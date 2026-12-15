@@ -152,12 +152,22 @@ const ValueKey<String> kMusamiGalleryPickedChromeKey = ValueKey<String>(
   'musami.galleryPickedChrome',
 );
 
-/// Silhouette assets (shapes / icons) need [BlendMode.srcIn] recoloring;
-/// photos and colorful stickers keep multiply ([BlendMode.modulate]).
+/// Silhouette / cut-out assets need [BlendMode.srcIn] recoloring;
+/// photos and multi-color stickers keep multiply ([BlendMode.modulate]).
+///
+/// PNG Images + Logos from the asset sheets are typically alpha cut-outs
+/// (often dark). [BlendMode.modulate] leaves black pixels black, so Color
+/// looked broken — treat them as silhouettes like shapes.
 bool musamiLayerUsesSilhouetteTint(Map<String, dynamic> meta) {
   final kind = meta['musamiLayerKind']?.toString();
   if (kind == null || kind.isEmpty) return false;
-  if (kind == 'shape' || kind == 'ai-shape' || kind == 'ai-icon') return true;
+  if (kind == 'shape' ||
+      kind == 'ai-shape' ||
+      kind == 'ai-icon' ||
+      kind == 'png' ||
+      kind == 'logo') {
+    return true;
+  }
   // Canvas border frames recolor via srcIn inside MusamiDesignPackBorderFrame.
   if (kind == 'design_pack_border' && musamiMetaIsCanvasBorderFrame(meta)) {
     return true;
@@ -539,10 +549,13 @@ WidgetLayer musamiRebuildWidgetLayerVisuals(
         )
       : current.interaction;
 
-  // Keep exportConfigs.meta aligned with layer.meta so widgetLoader + redesign
-  // restore fit / aspect lock / clip keys (same pattern as canvas borders).
-  final exportMeta = Map<String, dynamic>.from(meta);
-  final exportConfigs = current.exportConfigs.copyWith(meta: exportMeta);
+  // Sync exportConfigs.meta only when id/url/asset can restore the widget.
+  // Meta-only exportConfigs skip widgetRecords capture → missing layers on
+  // redesign (gallery PNGs, cropped memory images, etc.).
+  final exportConfigs = musamiExportConfigsAlignedWithMeta(
+    current.exportConfigs,
+    meta,
+  );
 
   return WidgetLayer(
     id: current.id,
@@ -613,9 +626,10 @@ WidgetLayer _musamiRebuildCanvasBorderFrameLayer(
         )
       : current.interaction;
 
-  // Keep export meta aligned so redesign restores the same frame.
-  final exportMeta = Map<String, dynamic>.from(meta);
-  final exportConfigs = current.exportConfigs.copyWith(meta: exportMeta);
+  final exportConfigs = musamiExportConfigsAlignedWithMeta(
+    current.exportConfigs,
+    meta,
+  );
 
   return WidgetLayer(
     id: current.id,
@@ -1508,7 +1522,10 @@ class _AddNewScreenState extends State<AddNewScreen>
   }
 
   void _ensureDocumentController(BuildContext context, AddNewState state) {
-    if (_documentController != null) return;
+    if (_documentController != null) {
+      _documentController!.exportHistory = _exportEditorHistoryWithChrome;
+      return;
+    }
     final args =
         ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
     final raw = state.pendingDesignHistoryJson ??
@@ -1519,6 +1536,19 @@ class _AddNewScreenState extends State<AddNewScreen>
       raw: raw,
       width: w,
       height: h,
+    )..exportHistory = _exportEditorHistoryWithChrome;
+  }
+
+  /// Full PIE export: page BG meta + bare-pixel widgetRecords (tint via meta).
+  Future<String?> _exportEditorHistoryWithChrome(ProImageEditorState editor) {
+    final blocState = _addNewBloc?.state;
+    return musamiExportDesignStateHistory(
+      editor,
+      pageChromeMeta: musamiPageChromeMeta(
+        bgColor: blocState?.selectedBgColor,
+        isTransparent: blocState?.isBackgroundTransparent ?? false,
+      ),
+      prepareWidgetForRasterCapture: _unwrapMusamiWidgetLayerBareCore,
     );
   }
 
@@ -1527,11 +1557,12 @@ class _AddNewScreenState extends State<AddNewScreen>
   ) async {
     final doc = _documentController;
     if (doc != null) {
+      doc.exportHistory = _exportEditorHistoryWithChrome;
       await doc.captureActivePage(editor);
       final encoded = doc.serializeForSave();
       if (encoded.trim().isNotEmpty) return encoded;
     }
-    return musamiExportDesignStateHistory(editor);
+    return _exportEditorHistoryWithChrome(editor);
   }
 
   Future<void> _runPageAction(
@@ -1759,7 +1790,7 @@ class _AddNewScreenState extends State<AddNewScreen>
       fit: musamiImageFitBoxFit(meta),
     );
     final styled = musamiComposeImageLayerVisualCore(core, meta);
-    final baseExport = picked.exportConfigs.hasParameter
+    final baseExport = musamiExportConfigsHasRestoreSource(picked.exportConfigs)
         ? picked.exportConfigs
         : existing.exportConfigs;
     final updated = WidgetLayer(
@@ -1773,7 +1804,7 @@ class _AddNewScreenState extends State<AddNewScreen>
       flipX: existing.flipX,
       flipY: existing.flipY,
       interaction: existing.interaction,
-      exportConfigs: baseExport.copyWith(meta: Map<String, dynamic>.from(meta)),
+      exportConfigs: musamiExportConfigsAlignedWithMeta(baseExport, meta),
       meta: meta,
       boxConstraints: existing.boxConstraints,
       groupId: existing.groupId,
@@ -3304,29 +3335,13 @@ class _AddNewScreenState extends State<AddNewScreen>
       onDuplicate: () {
         final layer = selectedTextLayer();
         if (layer == null) return;
-        final copy = TextLayer(
-          text: layer.text,
-          customSecondaryColor: layer.customSecondaryColor,
-          hit: layer.hit,
-          textStyle: layer.textStyle,
-          colorMode: layer.colorMode,
-          color: layer.color,
-          background: layer.background,
-          align: layer.align,
-          fontScale: layer.fontScale,
-          maxTextWidth: layer.maxTextWidth,
-          offset: layer.offset + const Offset(12, 12),
-          rotation: layer.rotation,
-          scale: layer.scale,
-          flipX: layer.flipX,
-          flipY: layer.flipY,
-          interaction: layer.interaction,
-          meta: layer.meta == null
-              ? null
-              : Map<String, dynamic>.from(layer.meta!),
-          boxConstraints: layer.boxConstraints,
+        final copy = musamiCloneLayer(
+          layer,
+          nudge: kMusamiLayerDuplicateNudge,
         );
-        editor.addLayer(copy);
+        if (copy == null) return;
+        musamiAddAndSelectLayer(editor, copy);
+        _syncEditorSelection(context, copy);
       },
       onEdit: () {
         final layer = selectedTextLayer();
@@ -3417,6 +3432,13 @@ class _AddNewScreenState extends State<AddNewScreen>
           flip: 'Flip',
           ratio: 'Ratio',
         ),
+      ),
+      // Default ImageGenerationConfigs uses JPEG, which fills transparent
+      // pixels with white. Layer crop must stay PNG + straight RGBA so
+      // no-bg / cut-out PNGs keep their alpha after Done.
+      imageGeneration: const ImageGenerationConfigs(
+        outputFormat: OutputFormat.png,
+        captureImageByteFormat: ui.ImageByteFormat.rawStraightRgba,
       ),
       cropRotateEditor: CropRotateEditorConfigs(
         enableProvideImageInfos: true,
@@ -3953,9 +3975,14 @@ class _AddNewScreenState extends State<AddNewScreen>
       widget: newCore,
       width: decodedSize.width,
       meta: meta,
-      exportConfigs: WidgetLayerExportConfigs(
-        id: layer.exportConfigs.id,
-        meta: meta,
+      exportConfigs: musamiExportConfigsAlignedWithMeta(
+        WidgetLayerExportConfigs(
+          id: layer.exportConfigs.id,
+          networkUrl: layer.exportConfigs.networkUrl,
+          assetPath: layer.exportConfigs.assetPath,
+          fileUrl: layer.exportConfigs.fileUrl,
+        ),
+        meta,
       ),
     );
     final updated = musamiRebuildWidgetLayerVisuals(
@@ -5010,7 +5037,8 @@ class _AddNewScreenState extends State<AddNewScreen>
         nudge: kMusamiLayerDuplicateNudge,
       );
       if (copy == null) return;
-      editor.addLayer(copy);
+      musamiAddAndSelectLayer(editor, copy);
+      _syncEditorSelection(context, copy);
     }
 
     Future<void> replace() async {
@@ -5550,6 +5578,9 @@ class _AddNewScreenState extends State<AddNewScreen>
     void pickImageLayerTintColor() {
       final layer = selectedWidgetLayer();
       if (layer == null) return;
+      // Capture id — modal sheets can clear bloc selection while the picker
+      // is open; look up the live layer from the editor so tint still applies.
+      final layerId = layer.id;
       final meta0 = layer.meta == null
           ? <String, dynamic>{}
           : Map<String, dynamic>.from(layer.meta!);
@@ -5564,7 +5595,10 @@ class _AddNewScreenState extends State<AddNewScreen>
         initialColor: initial,
         enableAlpha: true,
         onColorChanged: (c) {
-          final current = selectedWidgetLayer();
+          final current = editor.activeLayers
+              .whereType<WidgetLayer>()
+              .cast<WidgetLayer?>()
+              .firstWhere((l) => l?.id == layerId, orElse: () => null);
           if (current == null) return;
           final meta = current.meta == null
               ? <String, dynamic>{}
@@ -5879,6 +5913,7 @@ class _AddNewScreenState extends State<AddNewScreen>
           },
           onImportHistoryEnd: (editor, _) {
             _restoreImportedWidgetLayerVisuals(editor);
+            _restoreImportedPageChrome(editor);
             _ensureImportedLayersSelectable(editor);
             if (context.mounted) {
               context.read<AddNewBloc>().add(ClearPendingDesignHistoryEvent());
@@ -5889,6 +5924,22 @@ class _AddNewScreenState extends State<AddNewScreen>
       configs: _musamiProImageEditorConfigs(context, state),
     );
     return editor;
+  }
+
+  /// Restores page background colour / transparency from history meta.
+  void _restoreImportedPageChrome(ProImageEditorState editor) {
+    if (!mounted) return;
+    final chrome = musamiPageChromeFromHistoryMeta(editor.stateManager.activeMeta);
+    final bloc = context.read<AddNewBloc>();
+    if (chrome.transparent) {
+      final color = chrome.color ?? Colors.transparent;
+      bloc.add(SetBgColorEvent(color: color.withValues(alpha: 0)));
+      return;
+    }
+    final color = chrome.color;
+    if (color != null) {
+      bloc.add(SetBgColorEvent(color: color));
+    }
   }
 
   /// Re-applies saved visual meta to [WidgetLayer]s after a state-history import.
@@ -5916,6 +5967,21 @@ class _AddNewScreenState extends State<AddNewScreen>
       // wrap in photo frame/crop shells.
       if (musamiMetaIsCanvasBorderFrame(meta)) {
         layer.widget = MusamiDesignPackBorderFrame.fromMeta(meta);
+        continue;
+      }
+
+      // Url/id restores are always bare. Raster `widgetRecords` only get compose
+      // when this save marked visuals as separate (not baked into the PNG).
+      final hasRestoreSource =
+          musamiExportConfigsHasRestoreSource(layer.exportConfigs);
+      final visualsSeparate = meta[kMusamiVisualsSeparateMetaKey] == true;
+      if (!hasRestoreSource && !visualsSeparate) {
+        // Legacy raster: tint/border already in pixels — only restore opacity.
+        final opacity =
+            (meta['musamiOpacity'] as num?)?.toDouble().clamp(0.0, 1.0) ?? 1.0;
+        if (opacity < 0.999) {
+          layer.widget = Opacity(opacity: opacity, child: layer.widget);
+        }
         continue;
       }
 

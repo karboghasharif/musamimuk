@@ -12,7 +12,20 @@
           "package_name": "com.musamimuk.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "774036147464-8fgppm1aeiqm70sna5k8sunnh97k5g2p.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.musamimuk.app",
+            "certificate_hash": "d7d5921711142455c8a97f232140e61b14dbb0a3"
+          }
+        },
+        {
+          "client_id": "774036147464-djoph3huqj8uh3149jqc4qag67b0ooaq.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAbAtGxF-NwJ0VHYe-WxQBh6bF3ROlve9g"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "774036147464-djoph3huqj8uh3149jqc4qag67b0ooaq.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "774036147464-f2i1qkk72i4vqtjck24cmbsbs0ia36sq.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.musamimuk.app"
+              }
+            }
+          ]
         }
       }
     }

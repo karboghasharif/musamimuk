@@ -486,7 +486,7 @@ class _HomeNearestShopsFab extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = theme.colorScheme.primary;
 
-    final label = 'lbl_print_nearest_shops'.tr;
+    final label = 'lbl_print_find_shops'.tr;
     return Semantics(
       button: true,
       label: label,

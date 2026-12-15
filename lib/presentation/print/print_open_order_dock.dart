@@ -14,6 +14,13 @@ class PrintOpenOrderHost extends StatelessWidget {
 
   final Widget child;
 
+  /// Stable merge — recreating [Listenable.merge] every build re-subscribes
+  /// during MaterialApp.builder rebuilds and can trip inherited dependents.
+  static final Listenable _dockListenable = Listenable.merge([
+    PrintOpenOrdersController.instance,
+    AppRouteObserver.instance,
+  ]);
+
   static const _hideRoutes = <String>{
     AppRoutes.initialRoute,
     AppRoutes.screenTwentythreeScreen,
@@ -35,10 +42,7 @@ class PrintOpenOrderHost extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        PrintOpenOrdersController.instance,
-        AppRouteObserver.instance,
-      ]),
+      listenable: _dockListenable,
       builder: (context, _) {
         final controller = PrintOpenOrdersController.instance;
         final route = AppRouteObserver.instance.currentRouteName;

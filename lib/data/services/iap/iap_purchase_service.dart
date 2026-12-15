@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:musamimuk/core/config/app_payments.dart';
 import 'package:musamimuk/data/models/wallet_models.dart';
 import 'package:musamimuk/data/repositories/wallet_repository.dart';
 
@@ -36,6 +37,11 @@ class IapPurchaseService {
   bool _initialized = false;
 
   Future<bool> ensureInitialized() async {
+    if (AppPayments.disabled) {
+      _available = false;
+      _initialized = true;
+      return false;
+    }
     if (_initialized) return _available;
     _available = await _iap.isAvailable();
     if (_available) {
@@ -71,6 +77,11 @@ class IapPurchaseService {
 
   /// Starts a consumable purchase and waits until verify + complete finish.
   Future<IapPurchaseOutcome> buyConsumable(WalletPackage package) async {
+    if (AppPayments.disabled) {
+      return IapPurchaseOutcome.failure(
+        'Payments are temporarily unavailable in the iOS app.',
+      );
+    }
     await ensureInitialized();
     if (!_available) {
       return IapPurchaseOutcome.failure(
@@ -120,6 +131,11 @@ class IapPurchaseService {
   /// App Store subscription / lifetime purchase. Completes in StoreKit
   /// without crediting the coin wallet.
   Future<IapPurchaseOutcome> buySubscription(String productId) async {
+    if (AppPayments.disabled) {
+      return IapPurchaseOutcome.failure(
+        'Payments are temporarily unavailable in the iOS app.',
+      );
+    }
     await ensureInitialized();
     if (!_available) {
       return IapPurchaseOutcome.failure(

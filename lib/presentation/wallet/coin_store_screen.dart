@@ -5,6 +5,7 @@ import 'package:purchases_ui_flutter/purchases_ui_flutter.dart';
 import 'package:toastification/toastification.dart';
 
 import '../../core/app_export.dart';
+import '../../core/config/app_payments.dart';
 import '../../core/utils/app_toast.dart';
 import '../../data/models/wallet_models.dart';
 import '../../data/services/revenue_cat/revenue_cat_service.dart';
@@ -104,6 +105,13 @@ class _CoinStoreBodyState extends State<_CoinStoreBody> {
   }
 
   Future<void> _openCoinsPaywall() async {
+    if (AppPayments.disabled) {
+      showAppToast(
+        'msg_payments_disabled_ios'.tr,
+        type: ToastificationType.warning,
+      );
+      return;
+    }
     if (_openingPaywall) return;
     final bloc = context.read<WalletBloc>();
     if (bloc.state.isPurchasing) return;
@@ -160,6 +168,11 @@ class _CoinStoreBodyState extends State<_CoinStoreBody> {
         if (state.errorMessage != null && state.errorMessage!.isNotEmpty) {
           if (state.errorMessage == 'guest_required') {
             showGuestUpgradePrompt('msg_guest_coins_locked'.tr);
+          } else if (state.errorMessage == 'msg_payments_disabled_ios') {
+            showAppToast(
+              'msg_payments_disabled_ios'.tr,
+              type: ToastificationType.warning,
+            );
           } else {
             showAppToast(state.errorMessage!, type: ToastificationType.error);
           }
@@ -220,56 +233,65 @@ class _CoinStoreBodyState extends State<_CoinStoreBody> {
                   color: AppDs.textOnDarkSecondary,
                 ),
                 SizedBox(height: AppDs.space4.v),
-                if (RevenueCatService.instance.isConfigured) ...[
-                  AppPrimaryButton(
-                    label: 'lbl_buy_coins'.tr,
-                    isLoading: _openingPaywall || state.isPurchasing,
-                    onPressed: (_openingPaywall || state.isPurchasing)
-                        ? null
-                        : _openCoinsPaywall,
-                  ),
-                  SizedBox(height: AppDs.space4.v),
-                ],
-                if (state.packages.isEmpty)
-                  Padding(
-                    padding: EdgeInsets.symmetric(vertical: AppDs.space8.v),
-                    child: AppText(
-                      'msg_coin_packages_empty'.tr,
-                      variant: AppTextVariant.body,
-                      color: AppDs.textOnDarkSecondary,
-                      textAlign: TextAlign.center,
-                    ),
-                  )
-                else
-                  ...state.packages.map(
-                    (pkg) => Padding(
-                      padding: EdgeInsets.only(bottom: AppDs.space3.v),
-                      child: _PackageTile(
-                        package: pkg,
-                        product: context
-                            .read<WalletBloc>()
-                            .iapService
-                            .productForSku(pkg.sku),
-                        rcPriceLabel: state.rcPriceLabels[pkg.sku],
-                        purchasing: state.isPurchasing &&
-                            state.purchasingSku == pkg.sku,
-                        disabled: state.isPurchasing,
-                        onBuy: () {
-                          context
-                              .read<WalletBloc>()
-                              .add(WalletBuyPackageEvent(pkg));
-                        },
-                      ),
-                    ),
-                  ),
-                if (!state.iapAvailable && state.storeProductsReady) ...[
-                  SizedBox(height: AppDs.space4.v),
+                if (AppPayments.disabled) ...[
                   AppText(
-                    'msg_iap_unavailable'.tr,
-                    variant: AppTextVariant.caption,
+                    'msg_payments_disabled_ios'.tr,
+                    variant: AppTextVariant.body,
                     color: AppDs.textOnDarkSecondary,
                     textAlign: TextAlign.center,
                   ),
+                ] else ...[
+                  if (RevenueCatService.instance.isConfigured) ...[
+                    AppPrimaryButton(
+                      label: 'lbl_buy_coins'.tr,
+                      isLoading: _openingPaywall || state.isPurchasing,
+                      onPressed: (_openingPaywall || state.isPurchasing)
+                          ? null
+                          : _openCoinsPaywall,
+                    ),
+                    SizedBox(height: AppDs.space4.v),
+                  ],
+                  if (state.packages.isEmpty)
+                    Padding(
+                      padding: EdgeInsets.symmetric(vertical: AppDs.space8.v),
+                      child: AppText(
+                        'msg_coin_packages_empty'.tr,
+                        variant: AppTextVariant.body,
+                        color: AppDs.textOnDarkSecondary,
+                        textAlign: TextAlign.center,
+                      ),
+                    )
+                  else
+                    ...state.packages.map(
+                      (pkg) => Padding(
+                        padding: EdgeInsets.only(bottom: AppDs.space3.v),
+                        child: _PackageTile(
+                          package: pkg,
+                          product: context
+                              .read<WalletBloc>()
+                              .iapService
+                              .productForSku(pkg.sku),
+                          rcPriceLabel: state.rcPriceLabels[pkg.sku],
+                          purchasing: state.isPurchasing &&
+                              state.purchasingSku == pkg.sku,
+                          disabled: state.isPurchasing,
+                          onBuy: () {
+                            context
+                                .read<WalletBloc>()
+                                .add(WalletBuyPackageEvent(pkg));
+                          },
+                        ),
+                      ),
+                    ),
+                  if (!state.iapAvailable && state.storeProductsReady) ...[
+                    SizedBox(height: AppDs.space4.v),
+                    AppText(
+                      'msg_iap_unavailable'.tr,
+                      variant: AppTextVariant.caption,
+                      color: AppDs.textOnDarkSecondary,
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                 ],
               ],
             ),

@@ -7,6 +7,7 @@ import 'package:pro_image_editor/pro_image_editor.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/authenticated_image.dart';
+import '../../../core/utils/design_state_history.dart';
 import '../../../data/models/editor_ai_api_models.dart';
 import '../../../data/services/editor_ai/editor_ai_api_service.dart';
 import 'musami_layer_raster_utils.dart';
@@ -98,10 +99,15 @@ Future<WidgetLayer?> musamiReplaceWidgetLayerRaster({
     widget: core,
     width: width,
     meta: meta,
-    exportConfigs: WidgetLayerExportConfigs(
-      id: layer.exportConfigs.id,
-      meta: meta,
-      networkUrl: layer.exportConfigs.networkUrl,
+    // Keep restore source (id/url); never meta-only (blocks widgetRecords).
+    exportConfigs: musamiExportConfigsAlignedWithMeta(
+      WidgetLayerExportConfigs(
+        id: layer.exportConfigs.id,
+        networkUrl: layer.exportConfigs.networkUrl,
+        assetPath: layer.exportConfigs.assetPath,
+        fileUrl: layer.exportConfigs.fileUrl,
+      ),
+      meta,
     ),
   );
   final updated = rebuildVisuals(

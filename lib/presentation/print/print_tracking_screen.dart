@@ -734,52 +734,92 @@ class _PrintTrackingScreenState extends State<PrintTrackingScreen> {
                     ),
                     SizedBox(height: AppDs.space3.v),
                   ],
-                  if (order.shopId == null && order.status == 'quote')
-                    Padding(
-                      padding: EdgeInsets.only(bottom: AppDs.space2.v),
-                      child: Text(
-                        'msg_print_chat_after_offer'.tr,
-                        style: AppTypography.caption(theme).copyWith(
-                          color: AppDs.textOnDarkSecondary,
-                          height: 1.35,
-                        ),
-                      ),
-                    ),
-                  PrintTextActionRow(
-                    actions: [
-                      if (order.shopId != null)
-                        (
-                          'lbl_print_message_shop'.tr,
-                          () => NavigatorService.pushNamed(
-                                AppRoutes.printChatScreen,
+                  SizedBox(height: AppDs.space3.v),
+                  // Shop / Chat / order action — full-width so they stay readable
+                  // on dark tracking (text-only row was easy to miss).
+                  PrintGhostButton(
+                    label: order.shopId != null
+                        ? 'lbl_print_shop_profile'.tr
+                        : 'lbl_print_find_shops'.tr,
+                    icon: Icons.storefront_outlined,
+                    onPressed: _busy
+                        ? null
+                        : () {
+                            if (order.shopId != null) {
+                              NavigatorService.pushNamed(
+                                AppRoutes.printShopProfileScreen,
                                 arguments: {
-                                  if (order.conversationId != null)
-                                    'conversationId': order.conversationId,
-                                  'orderId': order.id,
                                   'shopId': order.shopId,
-                                  'viewer': 'customer',
-                                  'thread': 'customer_shop',
+                                  'orderId': order.id,
                                 },
-                              ),
-                        ),
-                      if (order.canCancel)
-                        ('lbl_print_cancel_order'.tr, _busy ? null : _cancelOrder),
-                      if (order.dispute == null &&
-                          order.status != 'quote' &&
-                          order.status != 'awaiting_payment' &&
-                          order.status != 'cancelled')
-                        (
-                          'lbl_print_report_problem'.tr,
-                          () async {
-                            await showPrintDisputeSheet(
-                              context: context,
-                              orderId: order.id,
+                              );
+                              return;
+                            }
+                            NavigatorService.pushNamed(
+                              AppRoutes.printShopsScreen,
+                              arguments: {
+                                'orderId': order.id,
+                                if (order.designId != null)
+                                  'designId': order.designId,
+                                if (order.spec != null) 'spec': order.spec!.toJson(),
+                                'fulfillment': order.fulfillment,
+                              },
                             );
-                            _load();
                           },
-                        ),
-                    ],
                   ),
+                  SizedBox(height: AppDs.space2.v),
+                  PrintGhostButton(
+                    label: 'lbl_print_chat'.tr,
+                    icon: Icons.chat_bubble_outline,
+                    onPressed: _busy
+                        ? null
+                        : () {
+                            if (order.shopId == null) {
+                              showAppToast(
+                                'msg_print_chat_after_offer'.tr,
+                                type: ToastificationType.info,
+                              );
+                              return;
+                            }
+                            NavigatorService.pushNamed(
+                              AppRoutes.printChatScreen,
+                              arguments: {
+                                if (order.conversationId != null)
+                                  'conversationId': order.conversationId,
+                                'orderId': order.id,
+                                'shopId': order.shopId,
+                                'viewer': 'customer',
+                                'thread': 'customer_shop',
+                              },
+                            );
+                          },
+                  ),
+                  if (order.canCancel) ...[
+                    SizedBox(height: AppDs.space2.v),
+                    PrintGhostButton(
+                      label: 'lbl_print_cancel_order'.tr,
+                      icon: Icons.cancel_outlined,
+                      onPressed: _busy ? null : _cancelOrder,
+                    ),
+                  ] else if (order.dispute == null &&
+                      order.status != 'quote' &&
+                      order.status != 'awaiting_payment' &&
+                      order.status != 'cancelled') ...[
+                    SizedBox(height: AppDs.space2.v),
+                    PrintGhostButton(
+                      label: 'lbl_print_report_problem'.tr,
+                      icon: Icons.report_outlined,
+                      onPressed: _busy
+                          ? null
+                          : () async {
+                              await showPrintDisputeSheet(
+                                context: context,
+                                orderId: order.id,
+                              );
+                              _load();
+                            },
+                    ),
+                  ],
                   if (order.payment != null) ...[
                     SizedBox(height: AppDs.space2.v),
                     Text(

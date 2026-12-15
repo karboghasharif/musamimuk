@@ -3,6 +3,7 @@ import 'package:purchases_ui_flutter/purchases_ui_flutter.dart';
 import 'package:toastification/toastification.dart';
 
 import '../../core/app_export.dart';
+import '../../core/config/app_payments.dart';
 import '../../core/config/revenue_cat_config.dart';
 import '../../core/utils/app_toast.dart';
 import '../../data/services/iap/iap_purchase_service.dart';
@@ -62,6 +63,13 @@ class _SubscriptionViewState extends State<_SubscriptionView> {
   }
 
   Future<void> _openPaywall() async {
+    if (AppPayments.disabled) {
+      showAppToast(
+        'msg_payments_disabled_ios'.tr,
+        type: ToastificationType.warning,
+      );
+      return;
+    }
     await _runBusy(() async {
       // Always try native StoreKit plans first on iOS so App Review sandbox
       // works even when a RevenueCat Offering/Paywall is missing.
@@ -157,6 +165,13 @@ class _SubscriptionViewState extends State<_SubscriptionView> {
   }
 
   Future<void> _restore() async {
+    if (AppPayments.disabled) {
+      showAppToast(
+        'msg_payments_disabled_ios'.tr,
+        type: ToastificationType.warning,
+      );
+      return;
+    }
     await _runBusy(() async {
       final outcome = await _rc.restorePurchases();
       if (!mounted) return;
@@ -238,7 +253,14 @@ class _SubscriptionViewState extends State<_SubscriptionView> {
                     entitlementId: RevenueCatConfig.entitlementPro,
                   ),
                   SizedBox(height: AppDs.space4.v),
-                  if (!isPro) ...[
+                  if (AppPayments.disabled) ...[
+                    AppText(
+                      'msg_payments_disabled_ios'.tr,
+                      variant: AppTextVariant.body,
+                      color: AppDs.textOnDarkSecondary,
+                      textAlign: TextAlign.center,
+                    ),
+                  ] else if (!isPro) ...[
                     AppPrimaryButton(
                       label: 'lbl_subscribe'.tr,
                       onPressed: _busy ? null : _openPaywall,
@@ -268,12 +290,14 @@ class _SubscriptionViewState extends State<_SubscriptionView> {
                     SizedBox(height: AppDs.space6.v),
                     const CircularProgressIndicator(),
                   ],
-                  SizedBox(height: AppDs.space6.v),
-                  AppText(
-                    'msg_subscription_products_hint'.tr,
-                    variant: AppTextVariant.secondary,
-                    textAlign: TextAlign.center,
-                  ),
+                  if (AppPayments.enabled) ...[
+                    SizedBox(height: AppDs.space6.v),
+                    AppText(
+                      'msg_subscription_products_hint'.tr,
+                      variant: AppTextVariant.secondary,
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                 ],
               ),
             );

@@ -78,6 +78,7 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen>
 
   @override
   void dispose() {
+    _tabs.removeListener(_onTabChanged);
     _tabs.dispose();
     _customW.dispose();
     _customH.dispose();
@@ -167,61 +168,6 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen>
       return false;
     }
     return true;
-  }
-
-  Future<void> _broadcast() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      if (!await _ensureMarketplace()) return;
-      final lat = double.tryParse(_dropLat.text.trim());
-      final lng = double.tryParse(_dropLng.text.trim());
-      if (lat == null || lng == null) {
-        _openTab(3);
-        showAppToast(
-          'msg_print_broadcast_pin_required'.tr,
-          type: ToastificationType.error,
-        );
-        return;
-      }
-      if (_fulfillment == 'delivery' && _dropoff.text.trim().isEmpty) {
-        _openTab(3);
-        showAppToast(
-          'lbl_print_dropoff_required'.tr,
-          type: ToastificationType.error,
-        );
-        return;
-      }
-      final spec = _buildSpecOrToast();
-      if (spec == null) return;
-      final result = await PrintRepository().broadcastJob(
-        designId: widget.designId,
-        spec: spec,
-        fulfillment: _fulfillment,
-        dropoffAddress:
-            _fulfillment == 'delivery' ? _dropoff.text.trim() : null,
-        dropoffLat: _fulfillment == 'delivery' ? lat : null,
-        dropoffLng: _fulfillment == 'delivery' ? lng : null,
-        pinLat: lat,
-        pinLng: lng,
-      );
-      if (!mounted) return;
-      if (result is PrintFailure<PrintOrder>) {
-        showAppToast(result.message, type: ToastificationType.error);
-        return;
-      }
-      final order = (result as PrintSuccess<PrintOrder>).data;
-      showAppToast(
-        'msg_print_broadcast_sent'.tr,
-        type: ToastificationType.success,
-      );
-      await NavigatorService.pushNamed(
-        AppRoutes.printTrackingScreen,
-        arguments: {'orderId': order.id},
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
   }
 
   Future<void> _pickShop() async {
@@ -366,14 +312,8 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen>
             ),
             SizedBox(height: AppDs.space2.v),
             PrintGoldButton(
-              label: 'lbl_print_broadcast_request'.tr,
-              loading: _busy,
-              onPressed: _broadcast,
-            ),
-            SizedBox(height: AppDs.space2.v),
-            PrintGhostButton(
               label: 'lbl_print_find_shops'.tr,
-              icon: Icons.storefront_outlined,
+              loading: _busy,
               onPressed: _busy ? null : _pickShop,
             ),
           ],
@@ -636,7 +576,7 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen>
                 Text(
                   _fulfillment == 'delivery'
                       ? 'msg_print_delivery_pin_hint'.tr
-                      : 'msg_print_broadcast_pin_hint'.tr,
+                      : 'msg_print_pickup_pin_hint'.tr,
                   style: AppTypography.caption(theme).copyWith(
                     color: AppDs.textOnDarkSecondary,
                     height: 1.35,

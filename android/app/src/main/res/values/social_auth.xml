@@ -7,12 +7,9 @@
     <string name="facebook_display_name" translatable="false">Musamimuk</string>
 
     <!--
-      Do NOT ship a placeholder default_web_client_id.
-      google_sign_in on Android auto-reads this string and calls requestIdToken().
-      A fake "….apps.googleusercontent.com" value causes DEVELOPER_ERROR (code 10)
-      and SignInHubActivity closes immediately.
-
-      When you have a real Web OAuth client ID from Google Cloud Console, add:
-      <string name="default_web_client_id" translatable="false">YOUR_WEB_CLIENT_ID.apps.googleusercontent.com</string>
+      Web OAuth client (type 3) from Firebase / Google Cloud.
+      google_sign_in uses this as serverClientId so Android can return an idToken.
+      Do NOT use a REPLACE_WITH_* placeholder — that causes DEVELOPER_ERROR (10).
     -->
+    <string name="default_web_client_id" translatable="false">774036147464-djoph3huqj8uh3149jqc4qag67b0ooaq.apps.googleusercontent.com</string>
 </resources>

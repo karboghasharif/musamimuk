@@ -11,14 +11,16 @@ import '../../data/repositories/print_repository.dart';
 import 'print_location_picker.dart';
 import 'print_ui.dart';
 
-/// Designer nearest-shops browser (25 km). Opened from home center FAB.
+/// Designer verified-shops browser with distance filter. Opened from Find shops.
 class PrintShopsScreen extends StatefulWidget {
   const PrintShopsScreen({super.key, this.orderId = 0, this.request});
 
   final int orderId;
   final Map<String, dynamic>? request;
 
-  static const nearestRadiusKm = 25.0;
+  static const defaultRadiusKm = 50.0;
+  static const presetRadiiKm = <double>[25, 50, 100];
+  static const maxCustomRadiusKm = 500.0;
 
   static Widget builder(BuildContext context) {
     final args = ModalRoute.of(context)?.settings.arguments;
@@ -47,6 +49,7 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
   String? _error;
   double _lat = kPrintMapFallback.latitude;
   double _lng = kPrintMapFallback.longitude;
+  double _radiusKm = PrintShopsScreen.defaultRadiusKm;
 
   static const _sortOptions = <(String, IconData)>[
     ('trusted', Icons.verified_user_rounded),
@@ -54,6 +57,12 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
     ('price', Icons.payments_outlined),
     ('distance', Icons.place_outlined),
   ];
+
+  String? get _userCountry {
+    final raw = PrefUtils().getUserSession()?['country']?.toString().trim();
+    if (raw == null || raw.isEmpty) return null;
+    return raw;
+  }
 
   @override
   void initState() {
@@ -120,10 +129,11 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
     final result = await _repo.searchShops(
       lat: _lat,
       lng: _lng,
-      distance: PrintShopsScreen.nearestRadiusKm,
+      distance: _radiusKm,
       openNow: _openNow,
       q: _search.text,
       sort: _sort,
+      country: _userCountry,
     );
     if (!mounted) return;
     if (result is PrintFailure<List<PrintShopSummary>>) {
@@ -132,7 +142,7 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
         _shops = const [];
         _loading = false;
         // Never leave a blank body on empty failure text (S16-01).
-        _error = msg.isEmpty ? 'msg_print_no_shops_nearby'.tr : msg;
+        _error = msg.isEmpty ? _emptyNearbyMessage : msg;
       });
       return;
     }
@@ -143,11 +153,38 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
     });
   }
 
+  String get _radiusKmText {
+    return _radiusKm == _radiusKm.roundToDouble()
+        ? _radiusKm.toInt().toString()
+        : _radiusKm.toStringAsFixed(1);
+  }
+
+  String _withKm(String key) => key.tr.replaceAll('{km}', _radiusKmText);
+
   String get _emptyNearbyMessage {
     if (_openNow) {
-      return 'msg_print_no_shops_nearby'.tr;
+      return _withKm('msg_print_no_shops_nearby');
     }
-    return 'msg_print_no_shops_nearby_filters'.tr;
+    return _withKm('msg_print_no_shops_nearby_filters');
+  }
+
+  bool get _isCustomRadius =>
+      !PrintShopsScreen.presetRadiiKm.any((km) => (km - _radiusKm).abs() < 0.01);
+
+  Future<void> _pickCustomRadius() async {
+    final initial = _radiusKm == _radiusKm.roundToDouble()
+        ? _radiusKm.toInt().toString()
+        : _radiusKm.toStringAsFixed(1);
+    // Stateful dialog owns the TextEditingController so keyboard-dismiss
+    // LayoutBuilder rebuilds cannot hit a parent-disposed controller.
+    final next = await showDialog<double>(
+      context: context,
+      builder: (ctx) => _CustomRadiusDialog(initialText: initial),
+    );
+    if (next == null || !mounted) return;
+    if ((next - _radiusKm).abs() < 0.01) return;
+    setState(() => _radiusKm = next);
+    await _load();
   }
 
   String get _specsBannerText {
@@ -208,7 +245,7 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
   @override
   Widget build(BuildContext context) {
     return PrintScaffold(
-      title: 'lbl_print_nearest_shops'.tr,
+      title: 'lbl_print_find_shops'.tr,
       actions: [
         IconButton(
           onPressed: _loading || _locating
@@ -298,7 +335,42 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
               ],
             ),
           ),
-          SizedBox(height: 12.v),
+          SizedBox(height: 10.v),
+          SizedBox(
+            height: 36.v,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: 16.h),
+              children: [
+                for (final km in PrintShopsScreen.presetRadiiKm) ...[
+                  _DistancePill(
+                    label: 'lbl_print_radius_km'.tr.replaceAll(
+                      '{km}',
+                      km.toInt().toString(),
+                    ),
+                    selected: !_isCustomRadius && (_radiusKm - km).abs() < 0.01,
+                    onTap: () {
+                      if ((_radiusKm - km).abs() < 0.01) return;
+                      setState(() => _radiusKm = km);
+                      _load();
+                    },
+                  ),
+                  SizedBox(width: 8.h),
+                ],
+                _DistancePill(
+                  label: _isCustomRadius
+                      ? 'lbl_print_radius_km'.tr.replaceAll(
+                          '{km}',
+                          _radiusKmText,
+                        )
+                      : 'lbl_print_radius_custom'.tr,
+                  selected: _isCustomRadius,
+                  onTap: _pickCustomRadius,
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: 10.v),
           SizedBox(
             height: 40.v,
             child: ListView.separated(
@@ -440,6 +512,119 @@ class _PrintShopsScreenState extends State<PrintShopsScreen> {
                 : null,
           );
         },
+      ),
+    );
+  }
+}
+
+class _CustomRadiusDialog extends StatefulWidget {
+  const _CustomRadiusDialog({required this.initialText});
+
+  final String initialText;
+
+  @override
+  State<_CustomRadiusDialog> createState() => _CustomRadiusDialogState();
+}
+
+class _CustomRadiusDialogState extends State<_CustomRadiusDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialText);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _apply() {
+    final raw = double.tryParse(_controller.text.trim());
+    if (raw == null || raw <= 0) {
+      showAppToast(
+        'msg_print_radius_invalid'.tr,
+        type: ToastificationType.error,
+      );
+      return;
+    }
+    final clamped = raw.clamp(1.0, PrintShopsScreen.maxCustomRadiusKm);
+    Navigator.of(context).pop(clamped.toDouble());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppDs.surfaceRaised,
+      title: Text(
+        'lbl_print_radius_custom'.tr,
+        style: const TextStyle(color: Colors.white),
+      ),
+      content: TextField(
+        controller: _controller,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        autofocus: true,
+        style: const TextStyle(color: Colors.white),
+        onSubmitted: (_) => _apply(),
+        decoration: InputDecoration(
+          hintText: 'lbl_print_radius_custom_hint'.tr,
+          hintStyle: const TextStyle(color: AppDs.textOnDarkSecondary),
+          suffixText: 'km',
+          suffixStyle: const TextStyle(color: AppDs.printGold),
+          enabledBorder: const UnderlineInputBorder(
+            borderSide: BorderSide(color: AppDs.printGold),
+          ),
+          focusedBorder: const UnderlineInputBorder(
+            borderSide: BorderSide(color: AppDs.printGold, width: 1.4),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('lbl_cancel'.tr),
+        ),
+        TextButton(
+          onPressed: _apply,
+          child: Text('lbl_apply'.tr),
+        ),
+      ],
+    );
+  }
+}
+
+class _DistancePill extends StatelessWidget {
+  const _DistancePill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppDs.printGold : AppDs.surfaceRaised,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12.h, vertical: 8.v),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? Colors.black : Colors.white,
+              fontWeight: FontWeight.w700,
+              fontSize: 12.fSize,
+            ),
+          ),
+        ),
       ),
     );
   }

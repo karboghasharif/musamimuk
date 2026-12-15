@@ -992,6 +992,8 @@ final Map<String, String> arSa = {
   "msg_coins_amount": "{coins} عملة",
   "msg_coins_with_bonus": "{coins} عملة + {bonus} إضافية",
   "msg_iap_unavailable": "المشتريات داخل التطبيق غير متاحة على هذا الجهاز.",
+  "msg_payments_disabled_ios":
+      "المدفوعات غير متاحة مؤقتًا في تطبيق iOS. يمكنك متابعة استخدام الميزات المجانية والمعتمدة على العملات.",
   "msg_wallet_transactions_empty": "لا يوجد نشاط في المحفظة بعد.",
   // RevenueCat / Musamimuk Pro
   "lbl_restore_purchases": "استعادة المشتريات",
@@ -1175,9 +1177,15 @@ final Map<String, String> arSa = {
   "lbl_print_search_shops_hint": "ابحث عن مطابع أو خدمات…",
   "msg_print_orders_completed": "{count} طلب مكتمل",
   "msg_print_no_shops_nearby":
-      "لا توجد مطابع ضمن ٢٥ كم. فعّل الموقع أو أوقف فلتر «مفتوح الآن».",
+      "لا توجد مطابع موثّقة ضمن {km} كم في بلدك. فعّل الموقع أو أوقف فلتر «مفتوح الآن».",
   "msg_print_no_shops_nearby_filters":
-      "لا توجد مطابع ضمن ٢٥ كم لهذه الفلاتر. جرّب ترتيبًا آخر، أو فعّل «مفتوح الآن»، أو اقترب أكثر.",
+      "لا توجد مطابع ضمن {km} كم في بلدك لهذه الفلاتر. جرّب ترتيبًا آخر، أو فعّل «مفتوح الآن»، أو وسّع المسافة.",
+  "lbl_print_radius_km": "{km} كم",
+  "lbl_print_radius_custom": "مخصص",
+  "lbl_print_radius_custom_hint": "أدخل المسافة بالكيلومتر",
+  "msg_print_radius_invalid": "أدخل مسافة صحيحة أكبر من صفر.",
+  "msg_print_pickup_pin_hint":
+      "حدّد موقعك على الخريطة لعرض المطابع الموثّقة القريبة منك.",
   "lbl_print_search_shops": "ابحث عن مطبعة",
   "lbl_print_open_now": "مفتوحة الآن",
   "lbl_print_verified": "موثّقة",
@@ -1547,6 +1555,10 @@ final Map<String, String> arSa = {
   "msg_print_logo_saved": "تم تحديث صورة الملف الشخصي للمطبعة.",
   "msg_print_portfolio_updated": "تم تحديث صورة المعرض.",
   "msg_print_portfolio_empty": "لا توجد صور في المعرض بعد.",
+  "msg_print_portfolio_empty_hint": "لم تُضف هذه المطبعة نماذج أعمال بعد.",
+  "lbl_print_mins": "دقيقة",
+  "lbl_print_response_time": "رد تقريبي",
+  "lbl_print_review_count": "تقييمات",
   "msg_print_marketplace_disabled": "سوق الطباعة غير متاح مؤقتًا.",
   "msg_print_iban_invalid":
       "أدخل رقم آيبان سعودي صالحًا (SA ثم 22 رقمًا مع مجموع تحقق صحيح).",

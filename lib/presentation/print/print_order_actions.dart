@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:toastification/toastification.dart';
 
 import '../../core/app_export.dart';
+import '../../core/config/app_payments.dart';
 import '../../core/utils/app_toast.dart';
 import '../../data/models/print_models.dart';
 import '../../data/repositories/print_repository.dart';
@@ -105,7 +107,15 @@ class PrintOrderActions {
     required PrintRepository repo,
     required PrintOrder order,
   }) async {
-    final allowCod = order.fulfillment == 'delivery';
+    if (AppPayments.disabled) {
+      showAppToast(
+        'msg_payments_disabled_ios'.tr,
+        type: ToastificationType.warning,
+      );
+      return null;
+    }
+    // COD is a local/debug checkout path only — never offer it in release.
+    final allowCod = kDebugMode && order.fulfillment == 'delivery';
     final method = await showAppModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -206,6 +216,13 @@ class PrintOrderActions {
     required PrintOrder order,
     required PrintChangeRequest changeRequest,
   }) async {
+    if (AppPayments.disabled) {
+      showAppToast(
+        'msg_payments_disabled_ios'.tr,
+        type: ToastificationType.warning,
+      );
+      return null;
+    }
     final method = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppDs.surfaceRaised,
@@ -213,7 +230,7 @@ class PrintOrderActions {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
-        final isDelivery = order.fulfillment == 'delivery';
+        final allowCod = kDebugMode && order.fulfillment == 'delivery';
         return SafeArea(
           child: Padding(
             padding: EdgeInsets.fromLTRB(20.h, 16.v, 20.h, 20.v),
@@ -250,7 +267,7 @@ class PrintOrderActions {
                   label: 'lbl_print_pay_applepay'.tr,
                   onPressed: () => Navigator.pop(ctx, 'applepay'),
                 ),
-                if (isDelivery) ...[
+                if (allowCod) ...[
                   SizedBox(height: 8.v),
                   PrintGhostButton(
                     label: 'lbl_print_pay_cod'.tr,

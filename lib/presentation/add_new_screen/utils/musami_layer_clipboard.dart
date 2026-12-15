@@ -64,6 +64,8 @@ Map<String, dynamic>? _cloneMeta(Map<String, dynamic>? meta) {
 }
 
 TextLayer _cloneTextLayer(TextLayer layer, Offset nudge) {
+  // Omit id/key so the editor assigns new ones. Never share [interaction] or
+  // [meta] — edits to the duplicate must not mutate the original.
   return TextLayer(
     text: layer.text,
     customSecondaryColor: layer.customSecondaryColor,
@@ -80,9 +82,18 @@ TextLayer _cloneTextLayer(TextLayer layer, Offset nudge) {
     scale: layer.scale,
     flipX: layer.flipX,
     flipY: layer.flipY,
-    interaction: layer.interaction,
+    interaction: layer.interaction.copyWith(),
     meta: _cloneMeta(layer.meta),
     boxConstraints: layer.boxConstraints,
+    outlineWidth: layer.outlineWidth,
+    outlineColor: layer.outlineColor,
+    gradient: layer.gradient,
+    wrapAtLayerBounds: layer.wrapAtLayerBounds,
+    curvature: layer.curvature,
+    uppercase: layer.uppercase,
+    highlights: List.of(layer.highlights),
+    highlightColor: layer.highlightColor,
+    opacity: layer.opacity,
   );
 }
 
@@ -104,7 +115,7 @@ WidgetLayer _cloneWidgetLayer(WidgetLayer layer, Offset nudge) {
     scale: layer.scale,
     flipX: layer.flipX,
     flipY: layer.flipY,
-    interaction: layer.interaction,
+    interaction: layer.interaction.copyWith(),
     exportConfigs: _cloneExportConfigs(layer.exportConfigs),
     meta: _cloneMeta(layer.meta),
     boxConstraints: layer.boxConstraints,
@@ -116,10 +127,16 @@ WidgetLayer _cloneWidgetLayer(WidgetLayer layer, Offset nudge) {
     enterCurve: layer.enterCurve,
     exitCurve: layer.exitCurve,
     transitionBuilder: layer.transitionBuilder,
+    opacity: layer.opacity,
   );
 }
 
-/// Adds [layer] to the canvas and selects it, as one history entry.
+/// Adds [layer] to the canvas and selects **only** it, as one history entry.
+///
+/// [ProImageEditorState.addLayer] appends to the selection set, which would
+/// leave the original selected first after a duplicate — Edit then targets the
+/// original and the duplicate appears unchanged. Setting [selectedLayerId]
+/// replaces the selection with the new layer only.
 ///
 /// Returns the added layer so the caller can sync its own selection state.
 Layer musamiAddAndSelectLayer(ProImageEditorState editor, Layer layer) {

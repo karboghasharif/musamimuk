@@ -3,6 +3,7 @@ import 'package:toastification/toastification.dart';
 
 import '../../core/app_export.dart';
 import '../../core/network/api_utils.dart';
+import '../../core/network/authenticated_image.dart';
 import '../../core/utils/app_toast.dart';
 import '../../data/models/print_models.dart';
 import '../../data/repositories/print_repository.dart';
@@ -234,11 +235,95 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
     return lines;
   }
 
+  void _openPortfolio(PrintPortfolioItem item, List<PrintPortfolioItem> all) {
+    final urls = all
+        .map((e) => e.imageUrl?.trim() ?? '')
+        .where((u) => u.isNotEmpty)
+        .toList();
+    final start = urls.indexOf(item.imageUrl?.trim() ?? '');
+    showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        return Dialog(
+          backgroundColor: Colors.black,
+          insetPadding: EdgeInsets.symmetric(horizontal: 12.h, vertical: 24.v),
+          child: Stack(
+            children: [
+              PageView.builder(
+                controller: PageController(initialPage: start < 0 ? 0 : start),
+                itemCount: urls.length,
+                itemBuilder: (_, index) {
+                  return InteractiveViewer(
+                    child: Center(
+                      child: Image(
+                        image: musamiAuthenticatedNetworkImage(urls[index]),
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              Positioned(
+                top: 8.v,
+                right: 8.h,
+                child: IconButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  icon: const Icon(Icons.close, color: Colors.white),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _sectionTitle(String label) {
+    return Text(
+      label,
+      style: TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.w800,
+        fontSize: 15.fSize,
+      ),
+    );
+  }
+
+  Widget _statChip({
+    required IconData icon,
+    required String label,
+  }) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 10.h, vertical: 8.v),
+      decoration: BoxDecoration(
+        color: AppDs.surfaceRaised,
+        borderRadius: BorderRadius.circular(AppDs.radiusMd),
+        border: Border.all(color: AppDs.atelierHairline(0.12)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14.adaptSize, color: AppDs.printGold),
+          SizedBox(width: 6.h),
+          Text(
+            label,
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: 12.fSize,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final shop = _shop;
     final requestLines = _requestSummaryLines();
     final ready = shop != null && _error == null;
+    final showQuoteAction = _hasPrintRequest || widget.orderId > 0;
     return PrintScaffold(
       title: shop?.name ?? 'lbl_print_shop_profile'.tr,
       body: _loading
@@ -251,7 +336,7 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
               ),
             )
           : ListView(
-              padding: EdgeInsets.all(16.h),
+              padding: EdgeInsets.fromLTRB(16.h, 16.v, 16.h, 24.v),
               children: [
                 if (requestLines.isNotEmpty) ...[
                   Container(
@@ -284,7 +369,8 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
                                 (line) => Chip(
                                   label: Text(line),
                                   backgroundColor: AppDs.atelierInk,
-                                  labelStyle: const TextStyle(color: Colors.white),
+                                  labelStyle:
+                                      const TextStyle(color: Colors.white),
                                   visualDensity: VisualDensity.compact,
                                 ),
                               )
@@ -295,66 +381,172 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
                   ),
                   SizedBox(height: 16.v),
                 ],
+                // Identity
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    PrintLevelBadge(
-                      label: shop!.levelLabel,
-                      labelAr: shop.levelLabelAr,
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: (shop!.logoUrl ?? '').trim().isNotEmpty
+                          ? Image(
+                              image: musamiAuthenticatedNetworkImage(
+                                shop.logoUrl!.trim(),
+                              ),
+                              width: 72.adaptSize,
+                              height: 72.adaptSize,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => _ProfileAvatarFallback(
+                                name: shop.name,
+                              ),
+                            )
+                          : _ProfileAvatarFallback(name: shop.name),
                     ),
-                    if (shop.verified) ...[
-                      SizedBox(width: 8.h),
-                      Chip(
-                        label: Text('lbl_print_verified'.tr),
-                        backgroundColor: AppDs.printGold,
-                        visualDensity: VisualDensity.compact,
+                    SizedBox(width: 12.h),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 8.h,
+                            runSpacing: 6.v,
+                            children: [
+                              PrintLevelBadge(
+                                label: shop.levelLabel,
+                                labelAr: shop.levelLabelAr,
+                              ),
+                              if (shop.verified)
+                                Chip(
+                                  label: Text('lbl_print_verified'.tr),
+                                  backgroundColor: AppDs.printGold,
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              if (shop.openNow)
+                                Chip(
+                                  label: Text('lbl_print_open_now'.tr),
+                                  backgroundColor: const Color(0xFF1B5E20),
+                                  labelStyle:
+                                      const TextStyle(color: Colors.white),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                            ],
+                          ),
+                          SizedBox(height: 8.v),
+                          Text(
+                            shop.name,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 18.fSize,
+                            ),
+                          ),
+                          if ((shop.nameAr ?? '').trim().isNotEmpty)
+                            Text(
+                              shop.nameAr!,
+                              style: const TextStyle(
+                                color: AppDs.textOnDarkSecondary,
+                              ),
+                            ),
+                        ],
                       ),
-                    ],
+                    ),
                   ],
                 ),
-                if (shop.nameAr != null)
-                  Text(
-                    shop.nameAr!,
-                    style: const TextStyle(color: AppDs.textOnDarkSecondary),
-                  ),
-                SizedBox(height: 8.v),
+                SizedBox(height: 12.v),
                 Text(
-                  '${shop.rating.toStringAsFixed(1)} ★ · ${_ordersLabel(shop.completedOrders)}',
-                  style: const TextStyle(color: Colors.white),
-                ),
-                if (shop.address != null)
-                  Text(
-                    shop.address!,
-                    style: const TextStyle(color: AppDs.textOnDarkSecondary),
+                  '${shop.rating.toStringAsFixed(1)} ★'
+                  '${shop.reviewCount > 0 ? ' · ${shop.reviewCount}' : ''}'
+                  ' · ${_ordersLabel(shop.completedOrders)}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
                   ),
-                SizedBox(height: 16.v),
-                Text(
-                  shop.about ?? '',
-                  style: const TextStyle(color: Colors.white70),
                 ),
-                if (_formatHours(shop.hours).isNotEmpty) ...[
-                  SizedBox(height: 12.v),
+                if ((shop.address ?? '').trim().isNotEmpty ||
+                    (shop.district ?? '').trim().isNotEmpty) ...[
+                  SizedBox(height: 6.v),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.place_outlined,
+                        size: 16.adaptSize,
+                        color: AppDs.textOnDarkSecondary,
+                      ),
+                      SizedBox(width: 4.h),
+                      Expanded(
+                        child: Text(
+                          [
+                            if ((shop.district ?? '').trim().isNotEmpty)
+                              shop.district!.trim(),
+                            if ((shop.address ?? '').trim().isNotEmpty)
+                              shop.address!.trim(),
+                            if (shop.distanceKm != null)
+                              '${shop.distanceKm!.toStringAsFixed(1)} km',
+                          ].join(' · '),
+                          style: const TextStyle(
+                            color: AppDs.textOnDarkSecondary,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                SizedBox(height: 12.v),
+                Wrap(
+                  spacing: 8.h,
+                  runSpacing: 8.v,
+                  children: [
+                    if (shop.responseMins > 0)
+                      _statChip(
+                        icon: Icons.timer_outlined,
+                        label:
+                            '${'lbl_print_response_time'.tr} · ${shop.responseMins} ${'lbl_print_mins'.tr}',
+                      ),
+                    if (shop.startingPrice > 0)
+                      _statChip(
+                        icon: Icons.payments_outlined,
+                        label: printSar(shop.startingPrice),
+                      ),
+                    if (shop.levelProgress != null)
+                      _statChip(
+                        icon: Icons.emoji_events_outlined,
+                        label: printLocalizedLabel(
+                              shop.levelProgress!.label,
+                              shop.levelProgress!.labelAr,
+                            ).isNotEmpty
+                            ? printLocalizedLabel(
+                                shop.levelProgress!.label,
+                                shop.levelProgress!.labelAr,
+                              )
+                            : 'L${shop.level}',
+                      ),
+                  ],
+                ),
+                if ((shop.about ?? '').trim().isNotEmpty) ...[
+                  SizedBox(height: 18.v),
+                  _sectionTitle('lbl_print_about'.tr),
+                  SizedBox(height: 6.v),
                   Text(
-                    'lbl_print_hours'.tr,
+                    shop.about!.trim(),
                     style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
+                      color: Colors.white70,
+                      height: 1.4,
                     ),
                   ),
-                  SizedBox(height: 4.v),
+                ],
+                if (_formatHours(shop.hours).isNotEmpty) ...[
+                  SizedBox(height: 18.v),
+                  _sectionTitle('lbl_print_hours'.tr),
+                  SizedBox(height: 6.v),
                   Text(
                     _formatHours(shop.hours),
                     style: const TextStyle(color: AppDs.textOnDarkSecondary),
                   ),
                 ],
                 if (shop.services.isNotEmpty) ...[
-                  SizedBox(height: 12.v),
-                  Text(
-                    'lbl_print_services'.tr,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  SizedBox(height: 18.v),
+                  _sectionTitle('lbl_print_services'.tr),
                   SizedBox(height: 8.v),
                   Wrap(
                     spacing: 8,
@@ -370,13 +562,71 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
                         .toList(),
                   ),
                 ],
-                SizedBox(height: 16.v),
-                Text(
-                  'lbl_print_verified_reviews'.tr,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
+                SizedBox(height: 18.v),
+                _sectionTitle('lbl_print_portfolio'.tr),
+                SizedBox(height: 8.v),
+                if (shop.portfolio.isEmpty)
+                  PrintEmptyWork(
+                    icon: Icons.photo_library_outlined,
+                    title: 'msg_print_portfolio_empty'.tr,
+                    body: 'msg_print_portfolio_empty_hint'.tr,
+                  )
+                else
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: shop.portfolio.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      mainAxisSpacing: 8.v,
+                      crossAxisSpacing: 8.h,
+                    ),
+                    itemBuilder: (context, index) {
+                      final item = shop.portfolio[index];
+                      final url = item.imageUrl?.trim() ?? '';
+                      return Material(
+                        color: AppDs.surfaceRaised,
+                        borderRadius: BorderRadius.circular(10),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: url.isEmpty
+                              ? null
+                              : () => _openPortfolio(item, shop.portfolio),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: url.isEmpty
+                                ? const ColoredBox(
+                                    color: Colors.white12,
+                                    child: Icon(
+                                      Icons.image_outlined,
+                                      color: Colors.white54,
+                                    ),
+                                  )
+                                : Image(
+                                    image:
+                                        musamiAuthenticatedNetworkImage(url),
+                                    fit: BoxFit.cover,
+                                  ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
+                SizedBox(height: 18.v),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _sectionTitle('lbl_print_verified_reviews'.tr),
+                    ),
+                    if (_reviews.isNotEmpty)
+                      Text(
+                        '${_reviews.length}',
+                        style: const TextStyle(
+                          color: AppDs.printGold,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                  ],
                 ),
                 SizedBox(height: 8.v),
                 PrintVerifiedReviewList(reviews: _reviews),
@@ -387,7 +637,7 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
           ? SafeArea(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(16.h, 8.v, 16.h, 12.v),
-                child: _hasPrintRequest
+                child: showQuoteAction
                     ? Row(
                         children: [
                           Expanded(
@@ -404,7 +654,9 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
                           SizedBox(width: 10.h),
                           Expanded(
                             child: PrintGoldButton(
-                              label: 'lbl_print_request_quote'.tr,
+                              label: _hasPrintRequest
+                                  ? 'lbl_print_request_quote'.tr
+                                  : 'lbl_print_message_shop'.tr,
                               loading: _chatting,
                               onPressed: _chat,
                             ),
@@ -419,6 +671,33 @@ class _PrintShopProfileScreenState extends State<PrintShopProfileScreen> {
               ),
             )
           : null,
+    );
+  }
+}
+
+class _ProfileAvatarFallback extends StatelessWidget {
+  const _ProfileAvatarFallback({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = name.trim().isEmpty
+        ? '?'
+        : name.trim().characters.first.toUpperCase();
+    return Container(
+      width: 72.adaptSize,
+      height: 72.adaptSize,
+      color: const Color(0xFF2A2A2A),
+      alignment: Alignment.center,
+      child: Text(
+        initial,
+        style: TextStyle(
+          color: AppDs.printGold,
+          fontWeight: FontWeight.w800,
+          fontSize: 28.fSize,
+        ),
+      ),
     );
   }
 }

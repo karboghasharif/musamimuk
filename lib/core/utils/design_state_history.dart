@@ -85,11 +85,87 @@ const ExportEditorConfigs musamiDesignExportConfigs = ExportEditorConfigs(
   maxDecimalPlaces: 3,
 );
 
-/// Import settings for redesign — replaces editor history and rescales layers.
+/// Page solid / transparent background stored in PIE history `meta`.
+///
+/// The paper colour lives in app state ([selectedBgColor]), not in layer lists,
+/// so redesign must read/write these keys or the page reopens white.
+const String kMusamiPageBgArgbMetaKey = 'musamiPageBgArgb';
+const String kMusamiPageBgTransparentMetaKey = 'musamiPageBgTransparent';
+
+/// Marks [Layer.meta] when `widgetRecords` store bare source pixels.
+///
+/// Older saves baked tint/border into the raster; re-applying compose on those
+/// would double the colour. New exports set this so import restores visuals
+/// from meta once.
+const String kMusamiVisualsSeparateMetaKey = 'musamiVisualsSeparate';
+
+/// Builds history-level meta for the current page chrome (BG colour).
+Map<String, dynamic> musamiPageChromeMeta({
+  required Color? bgColor,
+  required bool isTransparent,
+}) {
+  final color = bgColor ?? Colors.white;
+  return <String, dynamic>{
+    kMusamiPageBgArgbMetaKey: color.toARGB32(),
+    kMusamiPageBgTransparentMetaKey: isTransparent || color.a <= 0.001,
+  };
+}
+
+/// Reads page chrome from PIE history / [StateManager.activeMeta].
+({Color? color, bool transparent}) musamiPageChromeFromHistoryMeta(
+  Map<String, dynamic>? meta,
+) {
+  if (meta == null || meta.isEmpty) {
+    return (color: null, transparent: false);
+  }
+  final transparent = meta[kMusamiPageBgTransparentMetaKey] == true;
+  final raw = meta[kMusamiPageBgArgbMetaKey];
+  final color = raw is num ? Color(raw.toInt()) : null;
+  return (color: color, transparent: transparent);
+}
+
+/// Optional prep so `widgetRecords` capture bare pixels (no tint/border bake).
+typedef MusamiWidgetCapturePrep = Widget Function(Widget composed);
+
+/// Whether [configs] can restore a widget without rasterizing it (id / url /
+/// asset / file). Meta alone does **not** count — PIE treats meta-only
+/// [WidgetLayerExportConfigs.hasParameter] as "already exportable" and skips
+/// `widgetRecords`, so redesign reopens an empty [SizedBox].
+bool musamiExportConfigsHasRestoreSource(WidgetLayerExportConfigs configs) {
+  return configs.id != null ||
+      configs.networkUrl != null ||
+      configs.assetPath != null ||
+      configs.fileUrl != null;
+}
+
+/// Keeps [meta] on export configs only when a restore source already exists.
+///
+/// Gallery / memory / cropped layers have no network url — they must be
+/// captured into `widgetRecords`. Syncing meta into empty export configs
+/// previously blocked that capture and dropped those layers on redesign.
+WidgetLayerExportConfigs musamiExportConfigsAlignedWithMeta(
+  WidgetLayerExportConfigs current,
+  Map<String, dynamic> meta,
+) {
+  if (!musamiExportConfigsHasRestoreSource(current)) {
+    return const WidgetLayerExportConfigs();
+  }
+  return current.copyWith(meta: Map<String, dynamic>.from(meta));
+}
+
+/// Import settings for redesign — replaces editor history.
+///
+/// [recalculateSizeAndPosition] stays **false**: PIE would multiply every
+/// layer's [Layer.scale] / offset by
+/// `decodedImageSize / lastRenderedImgSize`. On redesign that ratio is often
+/// wrong (import decode can see a different fitted paper size than the save
+/// session — full screen vs body, chrome height, etc.), so stickers like a
+/// moustache reopen much larger or smaller than designed. We always reopen at
+/// the saved canvas pixel size; InteractiveViewer handles device fit.
 ImportEditorConfigs musamiDesignImportConfigs() {
   return ImportEditorConfigs(
     mergeMode: ImportEditorMergeMode.replace,
-    recalculateSizeAndPosition: true,
+    recalculateSizeAndPosition: false,
     enableInitialEmptyState: true,
     widgetLoader: musamiDesignWidgetLoader,
   );
@@ -228,33 +304,112 @@ ImportStateHistory? musamiTryParseDesignImportHistory(String? rawJson) {
 }
 
 /// Exports the current editor state as JSON for `design_data` / redesign.
+///
+/// [pageChromeMeta] is merged into the exported history step `meta` (page BG).
+/// [prepareWidgetForRasterCapture] should strip compose shells (tint / border /
+/// shadow / opacity) so `widgetRecords` store clean source pixels — visuals are
+/// reapplied from [Layer.meta] on import. Without that, tint is baked into the
+/// PNG and then applied again → wrong colours on redesign.
 Future<String?> musamiExportDesignStateHistory(
-  ProImageEditorState editor,
-) async {
+  ProImageEditorState editor, {
+  Map<String, dynamic>? pageChromeMeta,
+  MusamiWidgetCapturePrep? prepareWidgetForRasterCapture,
+}) async {
+  final widgetSnapshots = <WidgetLayer, Widget>{};
   try {
     _sanitizeEditorLayersForExport(editor);
+    if (prepareWidgetForRasterCapture != null) {
+      for (final layer in editor.activeLayers) {
+        if (layer is! WidgetLayer) continue;
+        if (musamiExportConfigsHasRestoreSource(layer.exportConfigs)) continue;
+        widgetSnapshots[layer] = layer.widget;
+        layer.widget = prepareWidgetForRasterCapture(layer.widget);
+        final meta = layer.meta == null
+            ? <String, dynamic>{}
+            : Map<String, dynamic>.from(layer.meta!);
+        meta[kMusamiVisualsSeparateMetaKey] = true;
+        layer.meta = meta;
+      }
+    }
     final history = await editor.exportStateHistory(
       configs: musamiDesignExportConfigs,
     );
     final map = await history.toMap();
+    if (pageChromeMeta != null && pageChromeMeta.isNotEmpty) {
+      musamiInjectPageChromeIntoExportMap(map, pageChromeMeta);
+    }
     return jsonEncode(map);
   } catch (_) {
     return null;
+  } finally {
+    for (final entry in widgetSnapshots.entries) {
+      entry.key.widget = entry.value;
+    }
   }
 }
 
+/// Merges [chrome] into the last history step's `meta` (minified or full keys).
+@visibleForTesting
+void musamiInjectPageChromeIntoExportMap(
+  Map<String, dynamic> map,
+  Map<String, dynamic> chrome,
+) {
+  final minified = map['m'] == true || map['minify'] == true;
+  final historyKey = minified ? 'h' : 'history';
+  final metaKey = minified ? 'm' : 'meta';
+  final history = map[historyKey];
+  if (history is! List) {
+    map[historyKey] = [
+      {metaKey: Map<String, dynamic>.from(chrome)},
+    ];
+    return;
+  }
+  if (history.isEmpty) {
+    history.add({metaKey: Map<String, dynamic>.from(chrome)});
+    return;
+  }
+  final last = history.last;
+  if (last is! Map) return;
+  final existing = last[metaKey];
+  last[metaKey] = <String, dynamic>{
+    if (existing is Map) ...Map<String, dynamic>.from(existing),
+    ...chrome,
+  };
+}
+
 /// Replaces infinite layer constraints so export history can be JSON-encoded.
+///
+/// Also clears meta-only [WidgetLayer.exportConfigs] so PIE rasterizes those
+/// widgets into `widgetRecords` (see [musamiExportConfigsAlignedWithMeta]),
+/// and keeps exportConfigs.meta in sync with [Layer.meta] when a restore
+/// source exists (tint / tune / border for id- and url-based layers).
 void _sanitizeEditorLayersForExport(ProImageEditorState editor) {
   for (final layer in editor.activeLayers) {
     final c = layer.boxConstraints;
-    if (c == null) continue;
-    if (c.maxWidth.isFinite && c.maxHeight.isFinite) continue;
-    layer.boxConstraints = BoxConstraints(
-      minWidth: c.minWidth.isFinite ? c.minWidth : 0,
-      minHeight: c.minHeight.isFinite ? c.minHeight : 0,
-      maxWidth: c.maxWidth.isFinite ? c.maxWidth : kMusamiLayerConstraintMax,
-      maxHeight: c.maxHeight.isFinite ? c.maxHeight : kMusamiLayerConstraintMax,
-    );
+    if (c != null && (!c.maxWidth.isFinite || !c.maxHeight.isFinite)) {
+      layer.boxConstraints = BoxConstraints(
+        minWidth: c.minWidth.isFinite ? c.minWidth : 0,
+        minHeight: c.minHeight.isFinite ? c.minHeight : 0,
+        maxWidth: c.maxWidth.isFinite ? c.maxWidth : kMusamiLayerConstraintMax,
+        maxHeight:
+            c.maxHeight.isFinite ? c.maxHeight : kMusamiLayerConstraintMax,
+      );
+    }
+    if (layer is! WidgetLayer) continue;
+    final layerMeta = layer.meta;
+    if (musamiExportConfigsHasRestoreSource(layer.exportConfigs)) {
+      if (layerMeta != null && layerMeta.isNotEmpty) {
+        layer.exportConfigs = musamiExportConfigsAlignedWithMeta(
+          layer.exportConfigs,
+          layerMeta,
+        );
+      }
+      continue;
+    }
+    if (layer.exportConfigs.hasParameter) {
+      // Layer.meta already carries tint/fit/kind for post-import restore.
+      layer.exportConfigs = const WidgetLayerExportConfigs();
+    }
   }
 }
 

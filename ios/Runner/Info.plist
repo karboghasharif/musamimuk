@@ -96,9 +96,9 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<!--
-	  Google / Facebook URL schemes are added only when SocialAuth.xcconfig has real IDs.
-	  Placeholders like REPLACE_WITH_* are rejected by App Store Connect (invalid URL schemes).
-	  Deep link scheme musamimuk:// always ships.
+	  Google Sign-In needs GIDClientID + the reversed client ID URL scheme
+	  (from SocialAuth.xcconfig). Deep link scheme musamimuk:// always ships.
+	  Do not put REPLACE_WITH_* placeholders in CFBundleURLSchemes (App Store rejects them).
 	-->
 	<key>GIDClientID</key>
 	<string>$(GOOGLE_IOS_CLIENT_ID)</string>
@@ -112,6 +112,16 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>musamimuk</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>google-sign-in</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(GOOGLE_REVERSED_CLIENT_ID)</string>
 			</array>
 		</dict>
 	</array>
